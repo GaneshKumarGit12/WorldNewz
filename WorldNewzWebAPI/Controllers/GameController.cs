@@ -51,9 +51,9 @@ namespace WorldNewzWebAPI.Controllers
                 username = username.Substring(0, 50);
             }
 
-            if (request.Points < 0)
+            if (!IsValidScore(request.Points))
             {
-                return BadRequest(new { error = "Points cannot be negative." });
+                return BadRequest(new { error = "Invalid score value. Must be a valid cube power of two (2 to 536870912) or the 550M victory score." });
             }
 
             var score = new Score
@@ -117,6 +117,13 @@ namespace WorldNewzWebAPI.Controllers
             }
 
             return Ok(leaderboard);
+        }
+
+        private static bool IsValidScore(int points)
+        {
+            if (points == 550_000_000) return true;
+            if (points < 2 || points > 536_870_912) return false;
+            return (points & (points - 1)) == 0;
         }
     }
 

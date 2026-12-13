@@ -310,10 +310,12 @@ const App: React.FC = () => {
       {/* Back to Top */}
       <BackToTop show={showBackToTop} onClick={handleBackToTop} />
 
-      {/* Global Site-Wide Assistant Widget (Loaded asynchronously) */}
-      <Suspense fallback={null}>
-        <WorldNewzAssistant />
-      </Suspense>
+      {/* Global Site-Wide Assistant Widget (Hidden inside fullscreen DVCubie2026 arena to avoid blocking mobile controls) */}
+      {location.pathname !== "/games/dvcubie2026" && (
+        <Suspense fallback={null}>
+          <WorldNewzAssistant />
+        </Suspense>
+      )}
 
       {/* Subscription Status Alerts */}
       <Snackbar

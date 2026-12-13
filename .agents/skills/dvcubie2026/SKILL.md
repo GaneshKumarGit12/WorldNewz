@@ -1,159 +1,91 @@
 ---
 name: dvcubie2026-game-management
-description: Guidelines and instructions for running, debugging, and maintaining the DVCubie2026 Snake Arena (.io) game in WorldNewzs. It covers the client-side Phaser implementation as well as the real-time SignalR server-authoritative and Three.js protocol reference specifications.
+description: Guidelines and instructions for running, debugging, and maintaining the DVCubie2026 Cube-Merging Snake Arena game in WorldNewzs (worldnewzs.in/games/dvcubie2026). Covers the modular Phaser + React architecture, preserved contracts, design tokens, gameplay rules, server-side score validation, and SignalR/Three.js reference specifications.
 ---
 
-# DVCubie2026 Snake Arena (.io) Game Architecture
+# DVCubie2026 Snake Arena Architecture
 
-This document describes the mechanics, maintenance guidelines, and reference architectures for the **DVCubie2026** snake arena game in the WorldNewzs codebase.
-
----
-
-## 1. Gameplay Mechanics (Current Phaser Implementation)
-
-- **Arena Size**: Set to 2000x2000 pixels with a tileable grid.
-- **Snake Model**:
-  - The player and AI are chains of blocks (segments).
-  - The head segment is the highest value block.
-  - Tail segments trail behind, representing lower values.
-- **Kinematic Segment Follow**:
-  - Each tail segment follows the segment directly in front of it using kinematic distance math:
-    $$\Delta x = x_{target} - x_{seg}$$
-    $$\Delta y = y_{target} - y_{seg}$$
-    $$Distance = \sqrt{\Delta x^2 + \Delta y^2}$$
-    If $Distance > SegmentWidth$, the segment slides along the angle vector:
-    $$x_{seg} = x_{target} - \cos(\theta) \times SegmentWidth$$
-    $$y_{seg} = y_{target} - \sin(\theta) \times SegmentWidth$$
-- **Segment Cascading Merges**:
-  - An update loop checks segments in the snake from tail to head. If two adjacent segments share the same value, they merge:
-    - The segment in front doubles its value.
-    - The segment behind is removed.
-    - If this double matches the segment in front of *it*, a cascade occurs.
-- **Merge (Matching Pickups)**:
-  - When the head segment overlaps a loose food cube whose value matches the head's value, the loose cube is consumed and the **head's value is doubled immediately** (and size scale scales up).
-  - If the values differ, the loose cube is appended as a new trailing segment at its own value, extending the train.
-- **PVP Eating & Collision Rules**:
-  - Checked for all pairs of active snakes (Player vs AI, AI vs AI, AI vs Player):
-    - **Head-to-Head**: If a head-to-head collision occurs, the larger head consumes/kills the smaller snake. If values are equal, the collider head doubles, and the victim snake dies.
-    - **Head-to-Body**: If snake A's head overlaps any trailing segment of snake B:
-      - If `A.head.value > segment.value`: That segment and all segments behind it are severed/removed from B's chain. They are converted into loose food cubes scattered near the collision point in the arena (A must collect them).
-      - If `A.head.value < segment.value`: Snake A's head is smaller than the blocker segment, causing snake A to die and scatter its entire chain as loose food cubes.
-      - If `A.head.value === segment.value`: Treat as a matching merge. A's head value doubles, and that matching segment of B is removed (without cutting B's entire chain).
-- **Static Square Blockers**:
-  - rounded gray bevel square obstacles scattered across the map. Players and bots collide and slide smoothly around them to steer or corner prey.
-- **Next Cube Preview**:
-  - A random power-of-two value (2, 4, 8, 16) is pre-rolled as the "next cube". For the player, when picking up food, this value dictates the segment added/merged.
+This document is the canonical architecture, rules, and maintenance guide for **DVCubie2026** (`worldnewzs.in/games/dvcubie2026`).
 
 ---
 
-## 2. Controls & Layout Specifications
+## 1. Modular File Map
 
-- **Desktop**: Mouse pointer position guides the head angle. Click or press `Space` to speed boost.
-- **Mobile/Tablets**:
-  - Touch-drag anywhere on the canvas updates pointer target coordinates.
-  - Speed boost is activated via an on-screen overlay button.
-- **Unified Arcade PopUp Cabinet**:
-  - The entire game is contained inside a centralized, responsive popup card container:
-    - Width: `maxWidth: "540px"`, `width: "100%"`.
-    - Height: `height: "min(760px, 92vh)"`.
-  - Nested screens (home, tutorial, leaderboard, shop, profile, gameover) have internal card margins and borders removed, fitting cleanly within the popup card borders.
-  - Shop skins list and achievements lists have `max-height` constraints and `overflow-y: auto` to prevent window overflows on any screen resolution.
-- **HUD Placements**:
-  - **Pause Button**: Positioned in the **top-left** of the gameplay screen.
-  - **Scoreboard**: Current Score on the **left**, Best Score on the **right**.
-  - **Next Cube**: Card container in the **top-right** displaying the upcoming value.
-  - **In-Game Leaderboard**: Semi-transparent panel in the **top-right** listing the top 5 players/AI bots in real-time.
-- **Pause Menu Modal**:
-  - Overlays semi-transparent dark backdrop.
-  - Displays Sound, Music, and Vibration settings switches.
-  - Close button `(X)` at the top-right of the modal box.
-- **Tutorial Guided Layout**:
-  - Visual block merging illustration ($2 + 2 = 4$).
-  - Action button label: "Got it →".
-- **Leaderboard Rankings**:
-  - Supports Global and mock Friends ranking list tabs.
-  - Emphasizes the player's own score row with a colored glow background.
-- **Global Header Badge**:
-  - Promoted `DVCubie2026` to `primaryNavLinks` as a purple/pink highlighted nav badge:
-    ```javascript
-    { label: "DVCubie2026 🐍", path: "/games/dvcubie2026", highlight: true, highlightColor: "linear-gradient(135deg, #a855f7, #ec4899)", badge: "NEW" }
-    ```
-  - Directly opens the game screen in one click and is highly visible on the top main navigation bar.
+### Frontend (`worldnewz_UI/src/games/dvcubie2026/`)
+- **`DVCubie2026Scene.ts`**: Phaser scene orchestrator (input handling, pointer + keyboard controls, delta-scaled Sprint, throttled React event dispatch, shutdown cleanup).
+- **`scene/types.ts`**: Strongly typed `Snake`, `SnakeSegment`, `BoosterType`, `SkinId`, `ArenaRanking`, and Phaser↔React event payloads.
+- **`scene/config.ts`**: Arena dimensions, speeds, timers, bot names, booster configs, color tokens, and all 5 cube skins (`default`, `neon`, `gold`, `magma`, `matrix`).
+- **`scene/textures.ts`**: Isometric cube (with soft drop shadows and high-contrast 4/8/16 separation), obstacle, and dark-center/stroked-label booster orb texture generators.
+- **`scene/spawner.ts`**: Food, obstacle (bounded retries), booster, and safe-distance bot spawn helpers.
+- **`scene/snake.ts`**: Snake lifecycle, kinematic trail follow, Y-depth sorting (`setDepth(y)`), glowing player accent ring, 2.5s spawn shield visual, cascade merges, and leak-free collider/tag destruction.
+- **`scene/ai.ts`**: Combat-aware bot steering (flee larger / chase equal-or-smaller within 320 px, booster seeking within 250 px, food harvesting, obstacle repulsion within 120 px).
+- **`scene/collisions.ts`**: Guarded PVP head-to-head and head-to-body resolution (respecting spawn shields), food & booster pickups (with immediate post-booster cascade merge), and lightweight tweened merge particles.
+- **`scene/minimap.ts`**: Camera-fixed bottom-left live Arena Minimap (`setScrollFactor(0)`, responsive on Phaser resize).
+- **`GameWrapper.tsx`**: Top-level React container coordinating hooks, font readiness (`Outfit`), Phaser lifecycle, and screen routing.
+- **`styles.ts`**: Shared navy & purple arcade design tokens and reusable MUI `sx` presets.
+- **`utils/format.ts`**: `formatCubeValue` (`K` / `M` formatting).
+- **`hooks/useGameAudio.ts`**: Single reused `AudioContext` SFX synthesizer + ambient music loop with live ref-backed mute/vibration toggles.
+- **`hooks/useGameStorage.ts`**: Typed persistence for all 12 preserved `localStorage` keys (never overwrites header preferences on unmount).
+- **`hooks/useLeaderboard.ts`**: Global leaderboard fetching + SignalR `/hubs/leaderboard` subscription + fallback polling with strict unmount cleanup.
+- **`screens/`**: `HomeScreen.tsx`, `TutorialScreen.tsx`, `GameplayHud.tsx`, `PauseOverlay.tsx`, `GameOverScreen.tsx`, `VictoryScreen.tsx`, `LeaderboardScreen.tsx`, `ShopScreen.tsx`, `ProfileScreen.tsx`, `SettingsDialog.tsx`.
+
+### Backend (`WorldNewzWebAPI/`)
+- **`Controllers/GameController.cs`**: `GET /api/game/leaderboard` and `POST /api/game/score` with strict server-side score validation (accepts `550_000_000` or powers of two in `[2, 536_870_912]`), cache invalidation, and SignalR `UpdateLeaderboard` broadcast.
+- **`Hubs/LeaderboardHub.cs`**: Real-time hub mapped at `/hubs/leaderboard`.
 
 ---
 
-## 3. Audio, Music & Haptics
+## 2. Preserved Contracts (Do Not Break)
 
-- **Ambient Music Synthesizer**:
-  - When music is enabled, a periodic oscillator timer plays soft synth chords via Web Audio API.
-- **Mobile Haptics**:
-  - Merging segments triggers haptic vibration on compatible touch screens:
-    ```javascript
-    if (vibrateEnabled && navigator.vibrate) {
-      navigator.vibrate(40);
-    }
-    ```
-- **Sound Effects**:
-  - Sine/sawtooth wave oscillators play audio sweeps for merges and game-overs.
+- **Public Route**: `/games/dvcubie2026`
+- **LocalStorage Keys**:
+  `dvcubie_sound`, `dvcubie_music`, `dvcubie_vibration`, `dvcubie_coins`, `dvcubie_unlocked_skins`, `dvcubie_equipped_skin`, `dvcubie_tutorial_played`, `dvcubie_submitted_name`, `dvcubie_hide_search`, `dvcubie_hide_badges`, `dvcubie2026_highscore`, `dvcubie2026_achievements`
+- **API & SignalR**: `GET /game/leaderboard`, `POST /game/score` (`{ username, points }`), hub `/hubs/leaderboard`, event `UpdateLeaderboard`
+- **Window Event**: `dvcubie-settings-changed`
+- **Phaser Events**: `score-changed`, `boost-cooldown-changed`, `toast-alert`, `next-cube-changed`, `arena-rankings-updated`, `booster-activated`, `booster-tick`, `booster-deactivated`, `coin-earned`, `cube-merged`, `snake-grown`, `game-over`, `game-completed`
 
 ---
 
-## 4. Multi-Player Real-Time Backend & Three.js Specifications (Reference Architecture)
+## 3. Design Tokens & Visual Identity
 
-If transitioning to a server-authoritative multiplayer configuration using React Three Fiber (Three.js) and ASP.NET Core SignalR, follow these specifications:
+| Token | Hex | Use |
+|---|---|---|
+| `--page` | `#070514` | Fullscreen backdrop |
+| `--shell` | `#15112E` | Arcade cabinet & modal panels |
+| `--arena` | `#0B0D1C` | Phaser arena floor |
+| `--grid` | `#1E2240` | 80 px arena grid |
+| `--accent` | `#A855F7` | Player ring, highlights & focus |
+| `--best` | `#FBBF24` | Best score & Gold Medal |
 
-### Network Protocol (SignalR)
-- **Client → Server**:
-  - `JoinArena` (Payload: `{ name: string }`) - Join/spawn into the current arena.
-  - `Move` (Payload: `{ x: number, y: number }`) - Normalized heading vector.
-  - `Dash` (Payload: `{ active: boolean }`) - Start/stop dashing.
-- **Server → Client**:
-  - `Snapshot` (Payload: `ArenaStateDelta`) - Periodic delta state containing updated players, removed players, and loose cubes.
-  - `PlayerSpawned` (Payload: `{ playerId: string }`) - Assigns local player ID.
-  - `PlayerDied` (Payload: `{ playerId: string, killerId?: string }`) - Triggers death screens.
-
-### State Delta Data Model
-```ts
-interface ArenaStateDelta {
-  tick: number;
-  updatedPlayers: PlayerState[];
-  removedPlayerIds: string[];
-  newLooseCubes: LooseCube[];
-  removedLooseCubeIds: string[];
-}
-```
-
-### Three.js (React Three Fiber) Performance Checklist
-- **Instancing**: Render all loose cubes and trailing player segments using `<Instances>` and `<Instance>` components to reduce draw calls.
-- **Antialiasing**: Disable antialiasing on mobile viewports to prevent GPU throttling.
-- **DPR Limit**: Cap device pixel ratio: `Math.min(window.devicePixelRatio, 2)`.
-- **Orthographic Camera**: Align perspective using an orthographic camera at `position={[40, 50, 40]}` and `zoom={14}` for isometric projection.
+- **Typography**: `Outfit` loaded via Google Fonts in `worldnewz_UI/index.html` with `"Inter", sans-serif` fallback. Awaited via `document.fonts.ready` before Phaser creates canvas textures.
+- **2.5D Isometric Depth**: Every cube and obstacle includes a soft ground shadow and sorts dynamically by `setDepth(y)`. Player head displays an `#A855F7` ground ring.
 
 ---
 
-## 5. Gameplay & Graphic Enhancements (3D isometric rendering & AI steering)
+## 4. Gameplay Mechanics
 
-- **3D Isometric Cubes**:
-  - Dynamically draws cubes on 2D HTML canvas using isometric projections. Each cube comprises three distinct faces:
-    - **Top Face**: Bright base color with glossy outline and centered value text.
-    - **Left Face**: Slightly darkened shading.
-    - **Right Face**: Darkened side panel shading.
-  - This simulates a 3D block projection that spins and turns along the snake's path.
-- **3D Isometric Blockers**:
-  - Static square blockers are rendered as massive slate-gray 3D blocks with detailed face highlights.
-- **Active AI Steering & Combat-Aware behavior**:
-  - **Obstacle Avoidance**: AI snakes scan distances to nearby blockers. If a blocker is within 120 pixels, a repulsion force vector is added directly to their desired velocity vector. This ensures smooth steering around obstacles and resolves distance-based freezing bugs.
-  - **Combat Actions**: AI snakes evaluate all nearby active snakes (including both the player and other bots). If an opponent is within 320 pixels:
-    - If the opponent is smaller, the bot actively pursues them to consume their tail blocks.
-    - If the opponent is larger, the bot flees in the opposite direction, utilizing speed boost.
-  - **Booster & Food Harvesting**: If not in combat, bots prioritize steering towards nearby booster spheres to double their values or speed up, and seek out the closest food blocks. This ensures all bots actively participate in growth and merges.
-- **Back to Game Main Menu**:
-  - Pause Screen "Main Menu" and Game Over "Home" buttons are bound to return the user to the **Game's Main Menu** (home screen state) rather than routing them out of the game page.
-- **M-Suffix Formatting**:
-  - Number values $\ge 1,000,000$ are automatically formatted to the `M` suffix (e.g. `500M`).
-- **550M End-Score Victory Completion**:
-  - The victory condition/end-score is set to exactly $550\text{M}$ ($550,000,000$).
-  - When any player or bot reaches this threshold (by obtaining a double block value $\ge 500\text{M}$), the game loop freezes and triggers a special victory event.
-  - A premium Victory Overlay screen is displayed celebrating the Champion's achievement.
-  - Allows the winner to type their name and submit their Champion score of `550M` directly to the global database rankings.
-  - Users with scores $\ge 500\text{M}$ are marked with a `🥇 Gold Medal` badge on the leaderboards.
+- **Arena**: 2000×2000 world, 80 px grid, smooth camera follow, 120 food cubes (refilled below 110, weighted `2, 2, 2, 4, 4, 8, 16`), 25 slate blockers, 12 booster orbs, 7 AI bots (`ShadowCube`, `Matrix99`, `AlphaNull`, `Vortex2026`, `BlitzCube`, `NullPoint`, `DeltaV`).
+- **Player Spawn & Protection**: Player starts at `(1000, 1000)` as value `4`, speed `130`, with a **2.5-second spawn shield** (immune to PVP damage; still collects food & boosters). Defeated bots respawn after 3 s at least `380 px` from the player with a 2.5 s shield.
+- **Score & Next Cube**: Score equals the head cube's value. When the player collects loose food, the pre-rolled **Next Cube** (`2, 4, 8, 16`) is applied (doubling head if equal, otherwise appended and cascade-merged). Bots use the food's own value.
+- **Boosters**:
+  - `1X`: head `×2`, speed `×1.45` for 10 s
+  - `2X`: head `×4`, speed `×1.45` for 10 s
+  - `/1`: head `÷2` (min 2), speed `×0.65` for 8 s
+  - `/2`: head `÷4` (min 2), speed `×0.65` for 8 s
+  - Picking up a booster immediately runs `cascadeMerge` if the new head value matches a tail segment.
+- **Controls**:
+  - **Pointer / Touch**: Moving the cursor or dragging on touch steers toward `pointer.worldX/worldY` (updated with `updateWorldPoint(camera)` every frame; player stays still until first input). Hold mouse button or mobile Sprint button to sprint (`×1.8` speed, delta-scaled drain/refill).
+  - **Keyboard**: `Arrow` keys or `WASD` for 8-way steering, `Space` to sprint. Seamlessly switches between keyboard and pointer based on latest input.
+- **PVP Rules**:
+  - Head vs Head: larger wins; tie doubles collider and eliminates victim.
+  - Head vs Body: larger cuts tail from hit segment onward into loose food; smaller kills attacker; equal doubles attacker and removes hit segment.
+- **Victory Condition**: Reaching head value $\ge 500,000,000$ ends the match with a fixed `550M` Champion score. Only a **player** victory updates `dvcubie2026_highscore` and unlocks `gold_medal_merge`.
+
+---
+
+## 5. Multi-Player Reference Architecture (Future SignalR / Three.js)
+
+If transitioning to server-authoritative multiplayer via ASP.NET Core SignalR + React Three Fiber:
+- **Client → Server**: `JoinArena { name }`, `Move { x, y }`, `Dash { active }`
+- **Server → Client**: `Snapshot (ArenaStateDelta)`, `PlayerSpawned { playerId }`, `PlayerDied { playerId, killerId? }`
+- **Three.js Checklist**: Use `<Instances>` / `<Instance>` for cubes, disable antialiasing on mobile, cap `dpr` at `Math.min(window.devicePixelRatio, 2)`, and use an orthographic camera at `position={[40, 50, 40]}` with `zoom={14}`.

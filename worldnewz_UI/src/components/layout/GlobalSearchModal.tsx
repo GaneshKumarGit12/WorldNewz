@@ -48,7 +48,7 @@ const QUICK_DESKS = [
   { label: "Live Stocks Terminal", path: "/stocks", icon: "📈", subtitle: "Real-time ticker analytics & predictions" },
   { label: "Today's Amazon Deals", path: "/amazon-products", icon: "🛍️", subtitle: "Verified discounts & affiliate catalog" },
   { label: "Civic Polls & Dossiers", path: "/polls", icon: "📊", subtitle: "Real-time reader sentiment" },
-  { label: "DVCubie Snake Arena", path: "/games/dvcubie2026", icon: "🎮", subtitle: "Multiplayer arcade arena" },
+  { label: "DVCubie Snake Arena", path: "/games/dvcubie2026", icon: "🎮", subtitle: "Cube-merging snake arena" },
 ];
 
 const RECENT_SEARCHES_KEY = "worldnewzs_recent_searches";
