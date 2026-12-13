@@ -11,11 +11,14 @@ import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import { Link } from "react-router-dom";
 import { PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS, outlinedActionBtnSx } from "../styles";
 import { formatCompletionTime, formatCubeValue } from "../utils/format";
+import type { LeaderboardScore } from "../hooks/useLeaderboard";
 
 interface HomeScreenProps {
   highScore: number;
   coins: number;
   bestCompletionTimeMs: number | null;
+  topScorer: LeaderboardScore | null;
+  submittedName: string;
   onPlay: () => void;
   onOpenShop: () => void;
   onOpenLeaderboard: () => void;
@@ -28,6 +31,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   highScore,
   coins,
   bestCompletionTimeMs,
+  topScorer,
+  submittedName,
   onPlay,
   onOpenShop,
   onOpenLeaderboard,
@@ -35,6 +40,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSettings,
   onOpenTutorial,
 }) => {
+  const displayTopScorer =
+    topScorer ??
+    (submittedName && highScore > 0
+      ? {
+          id: 0,
+          username: submittedName,
+          points: highScore,
+          completionTimeMs: bestCompletionTimeMs,
+          createdAt: "",
+        }
+      : null);
+
   return (
     <Box
       sx={{
@@ -140,6 +157,94 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               CT: {formatCompletionTime(bestCompletionTimeMs)}
             </Typography>
           </Box>
+        </Box>
+
+        {/* Global #1 Best Scorer (Name + Score + CT) */}
+        <Box
+          id="dashboard-best-scorer"
+          role="button"
+          tabIndex={0}
+          onClick={onOpenLeaderboard}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onOpenLeaderboard();
+            }
+          }}
+          title="View Global Leaderboard"
+          sx={{
+            mt: 1.5,
+            px: { xs: 1.4, sm: 2 },
+            py: 0.75,
+            borderRadius: "12px",
+            bgcolor: "rgba(168, 85, 247, 0.1)",
+            border: "1px solid rgba(251, 191, 36, 0.28)",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: { xs: 0.7, sm: 1 },
+            maxWidth: "100%",
+            cursor: "pointer",
+            transition: "all 0.15s ease",
+            "&:hover": {
+              bgcolor: "rgba(168, 85, 247, 0.18)",
+              borderColor: "rgba(251, 191, 36, 0.55)",
+            },
+          }}
+        >
+          <EmojiEventsIcon sx={{ fontSize: 16, color: TOKENS.best }} />
+          <Typography
+            variant="caption"
+            sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.7rem", letterSpacing: "0.02em" }}
+          >
+            TOP SCORER:
+          </Typography>
+          <Typography
+            id="dashboard-best-scorer-name"
+            variant="caption"
+            sx={{
+              color: TOKENS.best,
+              fontWeight: 900,
+              fontSize: "0.75rem",
+              maxWidth: { xs: 130, sm: 180 },
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {displayTopScorer ? displayTopScorer.username : "—"}
+          </Typography>
+          {displayTopScorer && (
+            <>
+              <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.28)", fontWeight: 700 }}>
+                ·
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{ color: TOKENS.accentPink, fontWeight: 800, fontSize: "0.74rem" }}
+              >
+                {formatCubeValue(displayTopScorer.points)}
+                {displayTopScorer.points >= 500_000_000 ? " 🥇" : ""}
+              </Typography>
+            </>
+          )}
+          <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.28)", fontWeight: 700 }}>
+            ·
+          </Typography>
+          <Typography
+            id="dashboard-best-scorer-ct"
+            variant="caption"
+            sx={{
+              color: "#38bdf8",
+              fontWeight: 800,
+              fontSize: "0.74rem",
+              fontFamily: '"JetBrains Mono", monospace',
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            CT: {formatCompletionTime(displayTopScorer?.completionTimeMs)}
+          </Typography>
         </Box>
       </Box>
 

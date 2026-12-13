@@ -487,6 +487,8 @@ const GameWrapper: React.FC = () => {
               highScore={storage.highScore}
               coins={storage.coins}
               bestCompletionTimeMs={storage.bestCompletionTimeMs}
+              topScorer={leaderboard.length > 0 ? leaderboard[0] : null}
+              submittedName={storage.getSubmittedName()}
               onPlay={handlePlayClick}
               onOpenShop={() => {
                 audio.playSound("click");
