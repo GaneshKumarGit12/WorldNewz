@@ -360,10 +360,17 @@ const GameWrapper: React.FC = () => {
 
       setIsSubmitting(true);
       try {
-        await submitScore(trimmed, score, elapsedTimeMs > 0 ? elapsedTimeMs : storage.bestCompletionTimeMs);
+        const runTimeMs =
+          victoryData?.completionTimeMs && victoryData.completionTimeMs > 0
+            ? victoryData.completionTimeMs
+            : elapsedTimeMs > 0
+              ? elapsedTimeMs
+              : null;
+        await submitScore(trimmed, score, runTimeMs);
         showToast("🚀 Score & Completed Time uploaded!");
-        storage.saveSubmittedName(trimmed);
+        storage.saveSubmittedName(trimmed, score, runTimeMs);
         setUsername("");
+        setLeaderboardTab(0);
         setCurrentScreen("leaderboard");
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Failed to submit score";
@@ -372,7 +379,7 @@ const GameWrapper: React.FC = () => {
         setIsSubmitting(false);
       }
     },
-    [elapsedTimeMs, isSubmitting, score, showToast, storage, submitScore, username]
+    [elapsedTimeMs, isSubmitting, score, showToast, storage, submitScore, username, victoryData]
   );
 
   const handleMobileBoostStart = useCallback(() => {
@@ -488,7 +495,7 @@ const GameWrapper: React.FC = () => {
               coins={storage.coins}
               bestCompletionTimeMs={storage.bestCompletionTimeMs}
               topScorer={leaderboard.length > 0 ? leaderboard[0] : null}
-              submittedName={storage.getSubmittedName()}
+              bestScorerName={storage.bestScorerName}
               onPlay={handlePlayClick}
               onOpenShop={() => {
                 audio.playSound("click");
@@ -582,6 +589,7 @@ const GameWrapper: React.FC = () => {
               score={score}
               highScore={storage.highScore}
               bestCompletionTimeMs={storage.bestCompletionTimeMs}
+              bestScorerName={storage.bestScorerName}
               submittedName={storage.getSubmittedName()}
               onTabChange={setLeaderboardTab}
               onSync={() => void fetchLeaderboard()}

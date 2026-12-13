@@ -18,7 +18,7 @@ interface HomeScreenProps {
   coins: number;
   bestCompletionTimeMs: number | null;
   topScorer: LeaderboardScore | null;
-  submittedName: string;
+  bestScorerName: string;
   onPlay: () => void;
   onOpenShop: () => void;
   onOpenLeaderboard: () => void;
@@ -32,7 +32,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   coins,
   bestCompletionTimeMs,
   topScorer,
-  submittedName,
+  bestScorerName,
   onPlay,
   onOpenShop,
   onOpenLeaderboard,
@@ -42,10 +42,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const displayTopScorer =
     topScorer ??
-    (submittedName && highScore > 0
+    (bestScorerName && highScore > 0
       ? {
           id: 0,
-          username: submittedName,
+          username: bestScorerName,
           points: highScore,
           completionTimeMs: bestCompletionTimeMs,
           createdAt: "",

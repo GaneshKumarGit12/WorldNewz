@@ -24,6 +24,7 @@ interface LeaderboardScreenProps {
   score: number;
   highScore: number;
   bestCompletionTimeMs: number | null;
+  bestScorerName: string;
   submittedName: string;
   onTabChange: (tab: number) => void;
   onSync: () => void;
@@ -39,6 +40,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   score,
   highScore,
   bestCompletionTimeMs,
+  bestScorerName,
   submittedName,
   onTabChange,
   onSync,
@@ -47,7 +49,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   const selfBest = Math.max(score, highScore);
   const sampleFriends = [
     {
-      username: submittedName || "You (Local)",
+      username: bestScorerName ? `${bestScorerName} (Local Best)` : "You (Local Best)",
       points: selfBest,
       completionTimeMs: bestCompletionTimeMs,
       isSelf: true,

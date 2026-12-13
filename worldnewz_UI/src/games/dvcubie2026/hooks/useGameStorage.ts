@@ -46,6 +46,10 @@ export function useGameStorage(onToast: (msg: string) => void) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   });
 
+  const [bestScorerName, setBestScorerName] = useState<string>(() => {
+    return localStorage.getItem("dvcubie2026_best_name") || "";
+  });
+
   const [coins, setCoins] = useState<number>(() => {
     const saved = localStorage.getItem("dvcubie_coins");
     const parsed = saved ? parseInt(saved, 10) : 150;
@@ -119,6 +123,9 @@ export function useGameStorage(onToast: (msg: string) => void) {
         localStorage.setItem("dvcubie2026_best_ct_ms", validCt.toString());
         setBestCompletionTimeMs(validCt);
       }
+      // Clear previous best scorer name until this new personal best is submitted
+      localStorage.removeItem("dvcubie2026_best_name");
+      setBestScorerName("");
     } else if (
       candidateScore === currentHigh &&
       validCt !== null &&
@@ -126,6 +133,8 @@ export function useGameStorage(onToast: (msg: string) => void) {
     ) {
       localStorage.setItem("dvcubie2026_best_ct_ms", validCt.toString());
       setBestCompletionTimeMs(validCt);
+      localStorage.removeItem("dvcubie2026_best_name");
+      setBestScorerName("");
     }
   }, []);
 
@@ -199,13 +208,27 @@ export function useGameStorage(onToast: (msg: string) => void) {
     return localStorage.getItem("dvcubie_submitted_name") || "";
   }, []);
 
-  const saveSubmittedName = useCallback((name: string) => {
+  const saveSubmittedName = useCallback((name: string, runScore?: number, runCtMs?: number | null) => {
     localStorage.setItem("dvcubie_submitted_name", name);
+
+    // Only associate this username with the device's personal best if this run actually matched/set it
+    const savedHigh = parseInt(localStorage.getItem("dvcubie2026_highscore") || "0", 10) || 0;
+    const savedBestCt = parseInt(localStorage.getItem("dvcubie2026_best_ct_ms") || "0", 10) || null;
+    const matchedBestScore = runScore !== undefined && runScore >= savedHigh && savedHigh > 0;
+    const matchedBestCt =
+      savedBestCt === null ||
+      (runCtMs !== undefined && runCtMs !== null && runCtMs > 0 && Math.round(runCtMs) <= savedBestCt);
+
+    if (matchedBestScore && matchedBestCt) {
+      localStorage.setItem("dvcubie2026_best_name", name);
+      setBestScorerName(name);
+    }
   }, []);
 
   return {
     highScore,
     bestCompletionTimeMs,
+    bestScorerName,
     coins,
     achievements,
     skins,
