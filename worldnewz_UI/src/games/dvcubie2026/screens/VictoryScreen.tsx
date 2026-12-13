@@ -7,18 +7,20 @@ import TextField from "@mui/material/TextField";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import ShareIcon from "@mui/icons-material/Share";
 import { GLASS_PANEL_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 export interface VictoryData {
   winnerName: string;
   isPlayer: boolean;
   score: number;
+  completionTimeMs: number;
 }
 
 interface VictoryScreenProps {
   victoryData: VictoryData;
   score: number;
   highScore: number;
+  completionTimeMs: number;
   username: string;
   isSubmitting: boolean;
   onUsernameChange: (value: string) => void;
@@ -31,6 +33,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   victoryData,
   score,
   highScore,
+  completionTimeMs,
   username,
   isSubmitting,
   onUsernameChange,
@@ -74,24 +77,43 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
             : `Bot ${victoryData.winnerName} reached the 550M end score first and won the round!`}
         </Typography>
 
-        <Grid container spacing={2} sx={{ mb: 2 }}>
-          <Grid size={6}>
+        <Grid container spacing={1.5} sx={{ mb: 2 }}>
+          <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
-                {victoryData.isPlayer ? "FINAL SCORE" : "YOUR SCORE"}
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                {victoryData.isPlayer ? "FINAL" : "SCORE"}
               </Typography>
-              <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
+              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
                 {formatCubeValue(score)}
               </Typography>
             </Box>
           </Grid>
-          <Grid size={6}>
+          <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
-                BEST SCORE
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                BEST
               </Typography>
-              <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.best }}>
+              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.best }}>
                 {formatCubeValue(highScore)}
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid size={4}>
+            <Box sx={GLASS_PANEL_SX} title="Completed Time">
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                CT
+              </Typography>
+              <Typography
+                variant="h6"
+                fontWeight={900}
+                sx={{
+                  color: "#38bdf8",
+                  fontFamily: '"JetBrains Mono", monospace',
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: { xs: "0.95rem", sm: "1.1rem" },
+                }}
+              >
+                {formatCompletionTime(completionTimeMs || victoryData.completionTimeMs)}
               </Typography>
             </Box>
           </Grid>
@@ -195,7 +217,8 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
             variant="outlined"
             startIcon={<ShareIcon />}
             onClick={() => {
-              const text = `I completed the DVCubie2026 Arena with a Champion score of 550M points! Play now on WorldNewzs!`;
+              const ctLabel = formatCompletionTime(completionTimeMs || victoryData.completionTimeMs);
+              const text = `I completed the DVCubie2026 Arena with a Champion score of 550M in ${ctLabel}! Play now on WorldNewzs!`;
               window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
             }}
             sx={{

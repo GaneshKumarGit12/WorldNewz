@@ -13,11 +13,12 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import type { Achievement } from "../hooks/useGameStorage";
 import { OUTLINED_BACK_BTN_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface ProfileScreenProps {
   highScore: number;
   coins: number;
+  bestCompletionTimeMs: number | null;
   achievements: Achievement[];
   onBack: () => void;
 }
@@ -25,6 +26,7 @@ interface ProfileScreenProps {
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   highScore,
   coins,
+  bestCompletionTimeMs,
   achievements,
   onBack,
 }) => {
@@ -39,21 +41,38 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         <Card sx={{ bgcolor: TOKENS.panelBg, border: `1px solid ${TOKENS.borderSubtle}`, mb: 2.5, borderRadius: "16px" }}>
           <CardContent sx={{ p: 2 }}>
-            <Grid container spacing={2} textAlign="center">
-              <Grid size={6}>
+            <Grid container spacing={1.5} textAlign="center">
+              <Grid size={4}>
                 <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
-                  BEST SCORE
+                  BEST
                 </Typography>
-                <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.best }}>
+                <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.best }}>
                   {formatCubeValue(highScore)}
                 </Typography>
               </Grid>
-              <Grid size={6}>
+              <Grid size={4}>
                 <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
                   COINS
                 </Typography>
-                <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.success }}>
+                <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.success }}>
                   {coins}
+                </Typography>
+              </Grid>
+              <Grid size={4}>
+                <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }} title="Completed Time">
+                  CT
+                </Typography>
+                <Typography
+                  variant="h6"
+                  fontWeight={900}
+                  sx={{
+                    color: "#38bdf8",
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontVariantNumeric: "tabular-nums",
+                    fontSize: { xs: "0.95rem", sm: "1.15rem" },
+                  }}
+                >
+                  {formatCompletionTime(bestCompletionTimeMs)}
                 </Typography>
               </Grid>
             </Grid>

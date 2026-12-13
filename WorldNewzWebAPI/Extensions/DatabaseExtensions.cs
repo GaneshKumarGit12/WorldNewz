@@ -136,9 +136,19 @@ namespace WorldNewzWebAPI.Extensions
                                 ""Id"" SERIAL PRIMARY KEY,
                                 ""Username"" TEXT NOT NULL,
                                 ""Points"" INTEGER NOT NULL,
+                                ""CompletionTimeMs"" INTEGER NULL,
                                 ""CreatedAt"" TIMESTAMP WITH TIME ZONE NOT NULL
                             );
                         ", "Scores", logger);
+
+                        try
+                        {
+                            userDb.Database.ExecuteSqlRaw(@"ALTER TABLE ""Scores"" ADD COLUMN IF NOT EXISTS ""CompletionTimeMs"" INTEGER NULL;");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"⚠️ Error altering PostgreSQL Scores table: {ex.Message}");
+                        }
 
                         try
                         {
@@ -453,6 +463,22 @@ namespace WorldNewzWebAPI.Extensions
                         try
                         {
                             userDb.Database.ExecuteSqlRaw("ALTER TABLE NewsletterSubscribers ADD COLUMN VerificationToken TEXT;");
+                        }
+                        catch { /* Column already exists */ }
+
+                        userDb.Database.ExecuteSqlRaw(@"
+                            CREATE TABLE IF NOT EXISTS Scores (
+                                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                Username TEXT NOT NULL,
+                                Points INTEGER NOT NULL,
+                                CompletionTimeMs INTEGER NULL,
+                                CreatedAt TEXT NOT NULL
+                            );
+                        ");
+
+                        try
+                        {
+                            userDb.Database.ExecuteSqlRaw("ALTER TABLE Scores ADD COLUMN CompletionTimeMs INTEGER NULL;");
                         }
                         catch { /* Column already exists */ }
 

@@ -10,11 +10,12 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import { Link } from "react-router-dom";
 import { PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS, outlinedActionBtnSx } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface HomeScreenProps {
   highScore: number;
   coins: number;
+  bestCompletionTimeMs: number | null;
   onPlay: () => void;
   onOpenShop: () => void;
   onOpenLeaderboard: () => void;
@@ -26,6 +27,7 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   highScore,
   coins,
+  bestCompletionTimeMs,
   onPlay,
   onOpenShop,
   onOpenLeaderboard,
@@ -82,13 +84,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         >
           Cube-Merging Snake Arena · vs AI Bots
         </Typography>
-        <Box display="flex" justifyContent="center" gap={2} mt={1.5}>
-          <Typography variant="caption" sx={{ color: TOKENS.best, fontWeight: 700 }}>
-            BEST: {formatCubeValue(highScore)}
-          </Typography>
-          <Typography variant="caption" sx={{ color: TOKENS.success, fontWeight: 700 }}>
-            COINS: {coins}
-          </Typography>
+        <Box
+          display="flex"
+          justifyContent="center"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={{ xs: 1.2, sm: 2 }}
+          mt={1.75}
+        >
+          <Box
+            sx={{
+              px: 1.4,
+              py: 0.55,
+              borderRadius: "10px",
+              bgcolor: "rgba(251, 191, 36, 0.1)",
+              border: "1px solid rgba(251, 191, 36, 0.28)",
+            }}
+          >
+            <Typography variant="caption" sx={{ color: TOKENS.best, fontWeight: 800 }}>
+              BEST: {formatCubeValue(highScore)}
+            </Typography>
+          </Box>
+          <Box
+            sx={{
+              px: 1.4,
+              py: 0.55,
+              borderRadius: "10px",
+              bgcolor: "rgba(16, 185, 129, 0.1)",
+              border: "1px solid rgba(16, 185, 129, 0.28)",
+            }}
+          >
+            <Typography variant="caption" sx={{ color: TOKENS.success, fontWeight: 800 }}>
+              COINS: {coins}
+            </Typography>
+          </Box>
+          <Box
+            id="dashboard-completed-time"
+            title="Completed Time"
+            sx={{
+              px: 1.4,
+              py: 0.55,
+              borderRadius: "10px",
+              bgcolor: "rgba(56, 189, 248, 0.12)",
+              border: "1px solid rgba(56, 189, 248, 0.32)",
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                color: "#38bdf8",
+                fontWeight: 800,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              CT: {formatCompletionTime(bestCompletionTimeMs)}
+            </Typography>
+          </Box>
         </Box>
       </Box>
 

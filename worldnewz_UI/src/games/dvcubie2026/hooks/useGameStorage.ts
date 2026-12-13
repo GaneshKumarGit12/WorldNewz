@@ -40,6 +40,12 @@ export function useGameStorage(onToast: (msg: string) => void) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   });
 
+  const [bestCompletionTimeMs, setBestCompletionTimeMs] = useState<number | null>(() => {
+    const saved = localStorage.getItem("dvcubie2026_best_ct_ms");
+    const parsed = saved ? parseInt(saved, 10) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  });
+
   const [coins, setCoins] = useState<number>(() => {
     const saved = localStorage.getItem("dvcubie_coins");
     const parsed = saved ? parseInt(saved, 10) : 150;
@@ -99,12 +105,27 @@ export function useGameStorage(onToast: (msg: string) => void) {
     window.dispatchEvent(new CustomEvent("dvcubie-settings-changed"));
   }, []);
 
-  const saveHighScoreIfBetter = useCallback((candidateScore: number) => {
+  const saveHighScoreIfBetter = useCallback((candidateScore: number, completionTimeMs?: number | null) => {
     const saved = localStorage.getItem("dvcubie2026_highscore");
     const currentHigh = saved ? parseInt(saved, 10) || 0 : 0;
+    const savedCt = localStorage.getItem("dvcubie2026_best_ct_ms");
+    const currentBestCt = savedCt ? parseInt(savedCt, 10) || null : null;
+    const validCt = completionTimeMs && completionTimeMs > 0 ? Math.round(completionTimeMs) : null;
+
     if (candidateScore > currentHigh) {
       localStorage.setItem("dvcubie2026_highscore", candidateScore.toString());
       setHighScore(candidateScore);
+      if (validCt !== null) {
+        localStorage.setItem("dvcubie2026_best_ct_ms", validCt.toString());
+        setBestCompletionTimeMs(validCt);
+      }
+    } else if (
+      candidateScore === currentHigh &&
+      validCt !== null &&
+      (currentBestCt === null || validCt < currentBestCt)
+    ) {
+      localStorage.setItem("dvcubie2026_best_ct_ms", validCt.toString());
+      setBestCompletionTimeMs(validCt);
     }
   }, []);
 
@@ -184,6 +205,7 @@ export function useGameStorage(onToast: (msg: string) => void) {
 
   return {
     highScore,
+    bestCompletionTimeMs,
     coins,
     achievements,
     skins,

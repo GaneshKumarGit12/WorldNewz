@@ -7,12 +7,13 @@ import PauseIcon from "@mui/icons-material/Pause";
 import SpeedIcon from "@mui/icons-material/Speed";
 import type { ArenaRanking, BoosterType } from "../scene/types";
 import { TOKENS } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface GameplayHudProps {
   gameContainerRef: React.RefObject<HTMLDivElement | null>;
   score: number;
   highScore: number;
+  elapsedTimeMs: number;
   boostCooldown: number;
   nextCube: number;
   arenaRankings: ArenaRanking[];
@@ -26,6 +27,7 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
   gameContainerRef,
   score,
   highScore,
+  elapsedTimeMs,
   boostCooldown,
   nextCube,
   arenaRankings,
@@ -111,18 +113,39 @@ export const GameplayHud: React.FC<GameplayHudProps> = ({
           </Box>
         </Box>
 
-        {/* Right: Best Score */}
-        <Box display="flex" flexDirection="column" alignItems="flex-end">
-          <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontSize: "0.62rem", fontWeight: 700 }}>
-            BEST
-          </Typography>
-          <Typography
-            variant="h6"
-            fontWeight={900}
-            sx={{ color: TOKENS.best, lineHeight: 1.1, fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
-          >
-            {formatCubeValue(highScore)}
-          </Typography>
+        {/* Right: Live CT Timer + Best Score */}
+        <Box display="flex" alignItems="center" gap={{ xs: 1.2, sm: 2 }}>
+          <Box display="flex" flexDirection="column" alignItems="flex-end" title="Completed Time">
+            <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontSize: "0.62rem", fontWeight: 700 }}>
+              CT
+            </Typography>
+            <Typography
+              id="hud-elapsed-time"
+              variant="body2"
+              fontWeight={800}
+              sx={{
+                color: "#38bdf8",
+                lineHeight: 1.25,
+                fontFamily: '"JetBrains Mono", monospace',
+                fontVariantNumeric: "tabular-nums",
+                fontSize: { xs: "0.78rem", sm: "0.95rem" },
+              }}
+            >
+              {formatCompletionTime(elapsedTimeMs)}
+            </Typography>
+          </Box>
+          <Box display="flex" flexDirection="column" alignItems="flex-end">
+            <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontSize: "0.62rem", fontWeight: 700 }}>
+              BEST
+            </Typography>
+            <Typography
+              variant="h6"
+              fontWeight={900}
+              sx={{ color: TOKENS.best, lineHeight: 1.1, fontSize: { xs: "1.05rem", sm: "1.25rem" } }}
+            >
+              {formatCubeValue(highScore)}
+            </Typography>
+          </Box>
         </Box>
       </Box>
 

@@ -66,6 +66,7 @@ export interface GameCompletedPayload {
   finalScore: number;
   isPlayer: boolean;
   playerScore: number;
+  completionTimeMs: number;
 }
 
 export interface SnakeGrownPayload {

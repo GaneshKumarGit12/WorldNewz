@@ -56,6 +56,9 @@ export default class DVCubie2026Scene extends Phaser.Scene {
   private isGameOver = false;
   private nextCubeVal = 2;
   private equippedSkin: SkinId = "default";
+  private runStartPerfMs = 0;
+  private pausedTotalMs = 0;
+  private pauseStartPerfMs: number | null = null;
 
   // Input state
   private controlMode: "idle" | "pointer" | "keyboard" = "idle";
@@ -66,6 +69,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
   // Throttling / change-gating caches (avoids 60-120 React re-renders/sec)
   private lastEmittedCooldown = 100;
   private lastEmittedBoosterDeciSec = -1;
+  private lastEmittedElapsedDeciSec = -1;
   private scoreTimer?: Phaser.Time.TimerEvent;
   private resizeHandler?: (gameSize: Phaser.Structs.Size) => void;
 
@@ -79,8 +83,12 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     this.controlMode = "idle";
     this.mouseBoostActive = false;
     this.mobileBoostActive = false;
+    this.runStartPerfMs = performance.now();
+    this.pausedTotalMs = 0;
+    this.pauseStartPerfMs = null;
     this.lastEmittedCooldown = 100;
     this.lastEmittedBoosterDeciSec = -1;
+    this.lastEmittedElapsedDeciSec = -1;
 
     // Cache equipped skin once per round (never read localStorage inside update loop!)
     const storedSkin = localStorage.getItem("dvcubie_equipped_skin");
@@ -156,6 +164,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     this.rollNextCube();
     this.game.events.emit("score-changed", ARENA_CONFIG.playerStartValue);
     this.game.events.emit("boost-cooldown-changed", 100);
+    this.game.events.emit("elapsed-time-changed", 0);
     this.updateArenaRankings();
 
     // Pointer listeners (prevents initial top-left drift before user input)
@@ -213,12 +222,37 @@ export default class DVCubie2026Scene extends Phaser.Scene {
       loop: true,
     });
 
+    // Track exact pause/resume wall-clock intervals so Completed Time (CT) is millisecond-accurate
+    this.events.on(Phaser.Scenes.Events.PAUSE, this.handleScenePause, this);
+    this.events.on(Phaser.Scenes.Events.RESUME, this.handleSceneResume, this);
+
     // Clean up timers & custom objects on shutdown/destroy
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleSceneShutdown, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.handleSceneShutdown, this);
   }
 
+  private handleScenePause(): void {
+    if (this.pauseStartPerfMs === null) {
+      this.pauseStartPerfMs = performance.now();
+    }
+  }
+
+  private handleSceneResume(): void {
+    if (this.pauseStartPerfMs !== null) {
+      this.pausedTotalMs += performance.now() - this.pauseStartPerfMs;
+      this.pauseStartPerfMs = null;
+    }
+  }
+
+  private getElapsedMs(): number {
+    if (this.runStartPerfMs <= 0) return 0;
+    const now = this.pauseStartPerfMs ?? performance.now();
+    return Math.max(0, Math.round(now - this.runStartPerfMs - this.pausedTotalMs));
+  }
+
   private handleSceneShutdown(): void {
+    this.events.off(Phaser.Scenes.Events.PAUSE, this.handleScenePause, this);
+    this.events.off(Phaser.Scenes.Events.RESUME, this.handleSceneResume, this);
     if (this.scoreTimer) {
       this.scoreTimer.remove(false);
       this.scoreTimer = undefined;
@@ -240,8 +274,16 @@ export default class DVCubie2026Scene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (this.isGameOver) return;
 
-    // Clamp dt to protect against tab-switch spikes (consistent 60Hz / 120Hz / 144Hz behavior)
+    // Clamp dt to protect against tab-switch spikes (consistent 60Hz / 120Hz / 144Hz physics)
     const dt = Math.min(delta / 1000, 0.05);
+
+    // Emit true wall-clock active gameplay elapsed time (independent of frame rate & excluding pause)
+    const currentElapsedMs = this.getElapsedMs();
+    const elapsedDeciSec = Math.floor(currentElapsedMs / 100);
+    if (elapsedDeciSec !== this.lastEmittedElapsedDeciSec) {
+      this.lastEmittedElapsedDeciSec = elapsedDeciSec;
+      this.game.events.emit("elapsed-time-changed", currentElapsedMs);
+    }
 
     // 1. Move Player
     this.updatePlayerMovement(dt);
@@ -449,6 +491,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
         finalScore,
         isPlayer,
         playerScore: playerCurrentScore,
+        completionTimeMs: this.getElapsedMs(),
       });
       return;
     }
@@ -509,7 +552,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     this.isGameOver = true;
 
     const validScore = Math.max(2, finalScore);
-    this.game.events.emit("game-over", validScore);
+    this.game.events.emit("game-over", validScore, this.getElapsedMs());
   }
 
   private rollNextCube(): void {

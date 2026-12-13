@@ -7,11 +7,12 @@ import TextField from "@mui/material/TextField";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import ShareIcon from "@mui/icons-material/Share";
 import { GLASS_PANEL_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface GameOverScreenProps {
   score: number;
   highScore: number;
+  completionTimeMs: number;
   username: string;
   isSubmitting: boolean;
   onUsernameChange: (value: string) => void;
@@ -23,6 +24,7 @@ interface GameOverScreenProps {
 export const GameOverScreen: React.FC<GameOverScreenProps> = ({
   score,
   highScore,
+  completionTimeMs,
   username,
   isSubmitting,
   onUsernameChange,
@@ -45,24 +47,43 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
           GAME OVER
         </Typography>
 
-        <Grid container spacing={2} sx={{ mb: 2 }}>
-          <Grid size={6}>
+        <Grid container spacing={1.5} sx={{ mb: 2 }}>
+          <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
-                YOUR SCORE
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                SCORE
               </Typography>
-              <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
+              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
                 {formatCubeValue(score)}
               </Typography>
             </Box>
           </Grid>
-          <Grid size={6}>
+          <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700 }}>
-                BEST SCORE
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                BEST
               </Typography>
-              <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.best }}>
+              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.best }}>
                 {formatCubeValue(highScore)}
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid size={4}>
+            <Box sx={GLASS_PANEL_SX} title="Completed Time">
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+                CT
+              </Typography>
+              <Typography
+                variant="h6"
+                fontWeight={900}
+                sx={{
+                  color: "#38bdf8",
+                  fontFamily: '"JetBrains Mono", monospace',
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: { xs: "0.95rem", sm: "1.1rem" },
+                }}
+              >
+                {formatCompletionTime(completionTimeMs)}
               </Typography>
             </Box>
           </Grid>
@@ -156,7 +177,8 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
           variant="outlined"
           startIcon={<ShareIcon />}
           onClick={() => {
-            const text = `I merged my way to ${formatCubeValue(score)} in DVCubie2026 Snake Arena! Can you beat me? Play now on WorldNewzs!`;
+            const ctLabel = formatCompletionTime(completionTimeMs);
+            const text = `I merged my way to ${formatCubeValue(score)} (CT: ${ctLabel}) in DVCubie2026 Snake Arena! Can you beat me? Play now on WorldNewzs!`;
             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
           }}
           sx={{

@@ -15,7 +15,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import StarIcon from "@mui/icons-material/Star";
 import type { LeaderboardScore } from "../hooks/useLeaderboard";
 import { OUTLINED_BACK_BTN_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
-import { formatCubeValue } from "../utils/format";
+import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface LeaderboardScreenProps {
   leaderboard: LeaderboardScore[];
@@ -23,6 +23,7 @@ interface LeaderboardScreenProps {
   activeTab: number;
   score: number;
   highScore: number;
+  bestCompletionTimeMs: number | null;
   submittedName: string;
   onTabChange: (tab: number) => void;
   onSync: () => void;
@@ -37,6 +38,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   activeTab,
   score,
   highScore,
+  bestCompletionTimeMs,
   submittedName,
   onTabChange,
   onSync,
@@ -44,11 +46,36 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 }) => {
   const selfBest = Math.max(score, highScore);
   const sampleFriends = [
-    { username: submittedName || "You (Local)", points: selfBest, isSelf: true },
-    { username: "Ganesh_Kumar (Sample)", points: 500_000_000, isSelf: false },
-    { username: "AlphaSnake (Sample)", points: Math.floor(selfBest * 0.7 + 20), isSelf: false },
-    { username: "BlitzCubes (Sample)", points: Math.floor(selfBest * 0.5 + 10), isSelf: false },
-  ].sort((a, b) => b.points - a.points);
+    {
+      username: submittedName || "You (Local)",
+      points: selfBest,
+      completionTimeMs: bestCompletionTimeMs,
+      isSelf: true,
+    },
+    {
+      username: "Ganesh_Kumar (Sample)",
+      points: 550_000_000,
+      completionTimeMs: 108_450,
+      isSelf: false,
+    },
+    {
+      username: "AlphaSnake (Sample)",
+      points: Math.floor(selfBest * 0.7 + 20),
+      completionTimeMs: 64_200,
+      isSelf: false,
+    },
+    {
+      username: "BlitzCubes (Sample)",
+      points: Math.floor(selfBest * 0.5 + 10),
+      completionTimeMs: 49_850,
+      isSelf: false,
+    },
+  ].sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    const ctA = a.completionTimeMs && a.completionTimeMs > 0 ? a.completionTimeMs : Number.MAX_SAFE_INTEGER;
+    const ctB = b.completionTimeMs && b.completionTimeMs > 0 ? b.completionTimeMs : Number.MAX_SAFE_INTEGER;
+    return ctA - ctB;
+  });
 
   return (
     <Box sx={{ ...SCREEN_CONTAINER_SX, px: { xs: 1, sm: 2 }, py: 1 }}>
@@ -82,7 +109,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
         {activeTab === 1 && (
           <Typography variant="caption" sx={{ color: TOKENS.textSecondary, display: "block", mb: 1, textAlign: "center" }}>
-            Simulated sample rivals scaled to your local best score.
+            Simulated sample rivals scaled to your local best score & completed time.
           </Typography>
         )}
       </Box>
@@ -94,6 +121,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       ) : (
         <TableContainer
           component={Box}
+          id="leaderboard-data-grid"
           sx={{ background: "transparent", maxHeight: "48vh", overflowY: "auto", flexGrow: 1, mb: 2 }}
         >
           <Table size="small" stickyHeader>
@@ -107,6 +135,13 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 </TableCell>
                 <TableCell align="right" sx={{ bgcolor: TOKENS.shell, color: TOKENS.textSecondary, fontWeight: 700, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                   Score
+                </TableCell>
+                <TableCell
+                  align="right"
+                  title="Completed Time"
+                  sx={{ bgcolor: TOKENS.shell, color: "#38bdf8", fontWeight: 700, borderBottom: "1px solid rgba(255,255,255,0.08)", whiteSpace: "nowrap" }}
+                >
+                  CT
                 </TableCell>
               </TableRow>
             </TableHead>
@@ -153,12 +188,26 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                         >
                           {formatCubeValue(row.points)}
                         </TableCell>
+                        <TableCell
+                          align="right"
+                          sx={{
+                            fontWeight: 700,
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontVariantNumeric: "tabular-nums",
+                            fontSize: "0.78rem",
+                            color: row.completionTimeMs ? "#38bdf8" : "#64748b",
+                            borderBottom: "1px solid rgba(255,255,255,0.05)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {formatCompletionTime(row.completionTimeMs)}
+                        </TableCell>
                       </TableRow>
                     );
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} align="center" sx={{ color: TOKENS.textSecondary, py: 4, border: 0 }}>
+                    <TableCell colSpan={4} align="center" sx={{ color: TOKENS.textSecondary, py: 4, border: 0 }}>
                       No global scores yet. Play a round and claim #1!
                     </TableCell>
                   </TableRow>
@@ -202,6 +251,20 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                         }}
                       >
                         {formatCubeValue(row.points)}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{
+                          fontWeight: 700,
+                          fontFamily: '"JetBrains Mono", monospace',
+                          fontVariantNumeric: "tabular-nums",
+                          fontSize: "0.78rem",
+                          color: row.completionTimeMs ? "#38bdf8" : "#64748b",
+                          borderBottom: "1px solid rgba(255,255,255,0.05)",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {formatCompletionTime(row.completionTimeMs)}
                       </TableCell>
                     </TableRow>
                   );

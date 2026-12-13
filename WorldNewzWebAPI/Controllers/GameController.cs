@@ -56,10 +56,21 @@ namespace WorldNewzWebAPI.Controllers
                 return BadRequest(new { error = "Invalid score value. Must be a valid cube power of two (2 to 536870912) or the 550M victory score." });
             }
 
+            int? sanitizedTimeMs = null;
+            if (request.CompletionTimeMs.HasValue)
+            {
+                if (request.CompletionTimeMs.Value < 0 || request.CompletionTimeMs.Value > 86_400_000)
+                {
+                    return BadRequest(new { error = "Invalid completion time value." });
+                }
+                sanitizedTimeMs = request.CompletionTimeMs.Value;
+            }
+
             var score = new Score
             {
                 Username = username,
                 Points = request.Points,
+                CompletionTimeMs = sanitizedTimeMs,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -97,6 +108,8 @@ namespace WorldNewzWebAPI.Controllers
             {
                 var topScores = await _userDb.Scores
                     .OrderByDescending(s => s.Points)
+                    .ThenBy(s => s.CompletionTimeMs.HasValue && s.CompletionTimeMs.Value > 0 ? 0 : 1)
+                    .ThenBy(s => s.CompletionTimeMs ?? int.MaxValue)
                     .ThenByDescending(s => s.CreatedAt)
                     .Take(limit)
                     .Select(s => new
@@ -104,6 +117,7 @@ namespace WorldNewzWebAPI.Controllers
                         id = s.Id,
                         username = s.Username,
                         points = s.Points,
+                        completionTimeMs = s.CompletionTimeMs,
                         createdAt = s.CreatedAt
                     })
                     .Cast<object>()
@@ -131,5 +145,6 @@ namespace WorldNewzWebAPI.Controllers
     {
         public string Username { get; set; } = string.Empty;
         public int Points { get; set; }
+        public int? CompletionTimeMs { get; set; }
     }
 }

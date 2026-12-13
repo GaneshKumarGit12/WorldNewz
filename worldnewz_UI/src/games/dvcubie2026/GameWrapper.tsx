@@ -78,6 +78,7 @@ const GameWrapper: React.FC = () => {
 
   const [currentScreen, setCurrentScreen] = useState<ScreenState>("home");
   const [score, setScore] = useState<number>(4);
+  const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
   const [boostCooldown, setBoostCooldown] = useState<number>(100);
   const [showSettingsDialog, setShowSettingsDialog] = useState<boolean>(false);
   const [username, setUsername] = useState<string>("");
@@ -186,6 +187,10 @@ const GameWrapper: React.FC = () => {
       setBoostCooldown(cooldown);
     });
 
+    game.events.on("elapsed-time-changed", (ms: number) => {
+      setElapsedTimeMs(ms);
+    });
+
     game.events.on("toast-alert", showToast);
 
     game.events.on("next-cube-changed", (val: number) => {
@@ -229,33 +234,42 @@ const GameWrapper: React.FC = () => {
       audio.vibrate(40);
     });
 
-    // Preserves true final score on Game Over (fixes lost-score & zero-score bugs!)
-    game.events.on("game-over", (finalScore: number) => {
+    // Preserves true final score and exact completion time on Game Over
+    game.events.on("game-over", (finalScore: number, runTimeMs?: number) => {
       audio.playSound("gameover");
       setActiveBooster(null);
       setScore(finalScore);
-      storage.saveHighScoreIfBetter(finalScore);
+      const validTimeMs = typeof runTimeMs === "number" && runTimeMs > 0 ? Math.round(runTimeMs) : 0;
+      if (validTimeMs > 0) {
+        setElapsedTimeMs(validTimeMs);
+      }
+      storage.saveHighScoreIfBetter(finalScore, validTimeMs > 0 ? validTimeMs : null);
       setCurrentScreen("gameover");
       destroyPhaserGame();
     });
 
-    // Only updates player's Best Score & Gold Medal when isPlayer === true!
+    // Only updates player's Best Score, CT & Gold Medal when isPlayer === true!
     game.events.on("game-completed", (data: GameCompletedPayload) => {
       audio.playSound(data.isPlayer ? "upgrade" : "gameover");
       setActiveBooster(null);
+      const completedMs = data.completionTimeMs > 0 ? Math.round(data.completionTimeMs) : 0;
+      if (completedMs > 0) {
+        setElapsedTimeMs(completedMs);
+      }
       if (data.isPlayer) {
         setScore(data.finalScore);
-        storage.saveHighScoreIfBetter(data.finalScore);
+        storage.saveHighScoreIfBetter(data.finalScore, completedMs > 0 ? completedMs : null);
         storage.unlockAchievement("gold_medal_merge");
       } else {
         const safePlayerScore = Math.max(2, data.playerScore || 4);
         setScore(safePlayerScore);
-        storage.saveHighScoreIfBetter(safePlayerScore);
+        storage.saveHighScoreIfBetter(safePlayerScore, completedMs > 0 ? completedMs : null);
       }
       setVictoryData({
         winnerName: data.winnerName,
         isPlayer: data.isPlayer,
         score: data.isPlayer ? data.finalScore : data.playerScore,
+        completionTimeMs: completedMs,
       });
       setCurrentScreen("victory");
       destroyPhaserGame();
@@ -266,6 +280,7 @@ const GameWrapper: React.FC = () => {
     destroyPhaserGame();
     storage.markTutorialPlayed();
     setScore(4);
+    setElapsedTimeMs(0);
     setBoostCooldown(100);
     setActiveBooster(null);
     setVictoryData(null);
@@ -345,8 +360,8 @@ const GameWrapper: React.FC = () => {
 
       setIsSubmitting(true);
       try {
-        await submitScore(trimmed, score);
-        showToast("🚀 Score uploaded!");
+        await submitScore(trimmed, score, elapsedTimeMs > 0 ? elapsedTimeMs : storage.bestCompletionTimeMs);
+        showToast("🚀 Score & Completed Time uploaded!");
         storage.saveSubmittedName(trimmed);
         setUsername("");
         setCurrentScreen("leaderboard");
@@ -357,7 +372,7 @@ const GameWrapper: React.FC = () => {
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, score, showToast, storage, submitScore, username]
+    [elapsedTimeMs, isSubmitting, score, showToast, storage, submitScore, username]
   );
 
   const handleMobileBoostStart = useCallback(() => {
@@ -471,6 +486,7 @@ const GameWrapper: React.FC = () => {
             <HomeScreen
               highScore={storage.highScore}
               coins={storage.coins}
+              bestCompletionTimeMs={storage.bestCompletionTimeMs}
               onPlay={handlePlayClick}
               onOpenShop={() => {
                 audio.playSound("click");
@@ -502,6 +518,7 @@ const GameWrapper: React.FC = () => {
               gameContainerRef={gameContainerRef}
               score={score}
               highScore={storage.highScore}
+              elapsedTimeMs={elapsedTimeMs}
               boostCooldown={boostCooldown}
               nextCube={nextCube}
               arenaRankings={arenaRankings}
@@ -530,6 +547,7 @@ const GameWrapper: React.FC = () => {
             <GameOverScreen
               score={score}
               highScore={storage.highScore}
+              completionTimeMs={elapsedTimeMs}
               username={username}
               isSubmitting={isSubmitting}
               onUsernameChange={setUsername}
@@ -544,6 +562,7 @@ const GameWrapper: React.FC = () => {
               victoryData={victoryData}
               score={score}
               highScore={storage.highScore}
+              completionTimeMs={elapsedTimeMs}
               username={username}
               isSubmitting={isSubmitting}
               onUsernameChange={setUsername}
@@ -560,6 +579,7 @@ const GameWrapper: React.FC = () => {
               activeTab={leaderboardTab}
               score={score}
               highScore={storage.highScore}
+              bestCompletionTimeMs={storage.bestCompletionTimeMs}
               submittedName={storage.getSubmittedName()}
               onTabChange={setLeaderboardTab}
               onSync={() => void fetchLeaderboard()}
@@ -582,6 +602,7 @@ const GameWrapper: React.FC = () => {
             <ProfileScreen
               highScore={storage.highScore}
               coins={storage.coins}
+              bestCompletionTimeMs={storage.bestCompletionTimeMs}
               achievements={storage.achievements}
               onBack={() => setCurrentScreen("home")}
             />

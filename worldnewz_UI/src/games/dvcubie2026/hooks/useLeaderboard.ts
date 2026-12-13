@@ -6,6 +6,7 @@ export interface LeaderboardScore {
   id: number;
   username: string;
   points: number;
+  completionTimeMs?: number | null;
   createdAt: string;
 }
 
@@ -29,8 +30,15 @@ export function useLeaderboard() {
   }, []);
 
   const submitScore = useCallback(
-    async (username: string, points: number) => {
-      await apiClient.post("/game/score", { username: username.trim(), points });
+    async (username: string, points: number, completionTimeMs?: number | null) => {
+      const payload: { username: string; points: number; completionTimeMs?: number } = {
+        username: username.trim(),
+        points,
+      };
+      if (completionTimeMs !== undefined && completionTimeMs !== null && completionTimeMs > 0) {
+        payload.completionTimeMs = Math.round(completionTimeMs);
+      }
+      await apiClient.post("/game/score", payload);
       await fetchLeaderboard();
     },
     [fetchLeaderboard]
