@@ -101,6 +101,8 @@ namespace WorldNewzWebAPI.Controllers
         [HttpGet("leaderboard")]
         public async Task<IActionResult> GetLeaderboard([FromQuery] int limit = 10)
         {
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            Response.Headers["Pragma"] = "no-cache";
             if (limit <= 0 || limit > 100) limit = 10;
 
             var cacheKey = $"{LeaderboardCacheKey}_{limit}";

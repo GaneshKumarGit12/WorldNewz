@@ -40,9 +40,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSettings,
   onOpenTutorial,
 }) => {
-  const displayTopScorer =
-    topScorer ??
-    (bestScorerName && highScore > 0
+  const localBestEntry: LeaderboardScore | null =
+    bestScorerName && highScore > 0
       ? {
           id: 0,
           username: bestScorerName,
@@ -50,7 +49,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           completionTimeMs: bestCompletionTimeMs,
           createdAt: "",
         }
-      : null);
+      : null;
+
+  const isLocalBetterThanTop = (local: LeaderboardScore, remote: LeaderboardScore): boolean => {
+    if (local.points !== remote.points) return local.points > remote.points;
+    const localCt = local.completionTimeMs && local.completionTimeMs > 0 ? local.completionTimeMs : null;
+    const remoteCt = remote.completionTimeMs && remote.completionTimeMs > 0 ? remote.completionTimeMs : null;
+    if (localCt !== null && remoteCt === null) return true;
+    if (localCt !== null && remoteCt !== null) return localCt < remoteCt;
+    return false;
+  };
+
+  const displayTopScorer =
+    topScorer && localBestEntry
+      ? isLocalBetterThanTop(localBestEntry, topScorer)
+        ? localBestEntry
+        : topScorer
+      : topScorer ?? localBestEntry;
 
   return (
     <Box

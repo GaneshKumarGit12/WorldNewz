@@ -144,6 +144,13 @@ const GameWrapper: React.FC = () => {
     };
   }, [destroyPhaserGame]);
 
+  // Keep Global Top Scorer & Leaderboard fresh whenever returning to Home or Leaderboard
+  useEffect(() => {
+    if (currentScreen === "home" || currentScreen === "leaderboard") {
+      void fetchLeaderboard();
+    }
+  }, [currentScreen, fetchLeaderboard]);
+
   const startPhaserGame = useCallback(async () => {
     if (gameRef.current || isStartingRef.current || !gameContainerRef.current) return;
     isStartingRef.current = true;

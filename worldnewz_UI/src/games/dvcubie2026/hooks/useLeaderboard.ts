@@ -20,7 +20,10 @@ export function useLeaderboard() {
   const fetchLeaderboard = useCallback(async () => {
     setLeaderboardLoading(true);
     try {
-      const res = await apiClient.get<LeaderboardScore[]>("/game/leaderboard");
+      const res = await apiClient.get<LeaderboardScore[]>("/game/leaderboard", {
+        params: { _t: Date.now() },
+        headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+      });
       setLeaderboard(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error("Failed to fetch leaderboard:", err);
@@ -31,14 +34,44 @@ export function useLeaderboard() {
 
   const submitScore = useCallback(
     async (username: string, points: number, completionTimeMs?: number | null) => {
+      const cleanName = username.trim();
+      const validTimeMs =
+        completionTimeMs !== undefined && completionTimeMs !== null && completionTimeMs > 0
+          ? Math.round(completionTimeMs)
+          : null;
       const payload: { username: string; points: number; completionTimeMs?: number } = {
-        username: username.trim(),
+        username: cleanName,
         points,
       };
-      if (completionTimeMs !== undefined && completionTimeMs !== null && completionTimeMs > 0) {
-        payload.completionTimeMs = Math.round(completionTimeMs);
+      if (validTimeMs !== null) {
+        payload.completionTimeMs = validTimeMs;
       }
-      await apiClient.post("/game/score", payload);
+      const res = await apiClient.post<{ success?: boolean; score?: LeaderboardScore }>("/game/score", payload);
+
+      // Optimistically merge & sort so Top Scorer updates immediately without waiting on network cache
+      const created = res.data?.score;
+      const newEntry: LeaderboardScore = {
+        id: created?.id ?? Date.now(),
+        username: created?.username ?? cleanName,
+        points: created?.points ?? points,
+        completionTimeMs: created?.completionTimeMs ?? validTimeMs,
+        createdAt: created?.createdAt ?? new Date().toISOString(),
+      };
+      setLeaderboard((prev) => {
+        const next = [...prev.filter((r) => r.id !== newEntry.id), newEntry];
+        next.sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          const aHasCt = Boolean(a.completionTimeMs && a.completionTimeMs > 0);
+          const bHasCt = Boolean(b.completionTimeMs && b.completionTimeMs > 0);
+          if (aHasCt !== bHasCt) return aHasCt ? -1 : 1;
+          if (aHasCt && bHasCt && a.completionTimeMs !== b.completionTimeMs) {
+            return (a.completionTimeMs as number) - (b.completionTimeMs as number);
+          }
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
+        return next.slice(0, 10);
+      });
+
       await fetchLeaderboard();
     },
     [fetchLeaderboard]
