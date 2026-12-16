@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import ShareIcon from "@mui/icons-material/Share";
-import { GLASS_PANEL_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
+import { GLASS_PANEL_SX, PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
 import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 export interface VictoryData {
@@ -41,37 +41,41 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   onPlayAgain,
   onHome,
 }) => {
+  const finalCtMs = completionTimeMs || victoryData.completionTimeMs;
+
   return (
     <Box
       sx={{
         ...SCREEN_CONTAINER_SX,
         textAlign: "center",
-        px: { xs: 1, sm: 2 },
+        px: { xs: 1, sm: 2.5 },
         py: 2,
+        maxWidth: 680,
+        mx: "auto",
       }}
     >
       <Box>
         <EmojiEventsIcon
           sx={{
-            fontSize: 56,
+            fontSize: 58,
             color: TOKENS.best,
-            mb: 1,
-            filter: "drop-shadow(0 0 10px rgba(251, 191, 36, 0.6))",
+            mb: 0.75,
+            filter: "drop-shadow(0 0 14px rgba(251, 191, 36, 0.55))",
           }}
         />
         <Typography
           variant="h4"
-          fontWeight={900}
           sx={{
-            background: "linear-gradient(to right, #fbbf24, #f59e0b)",
+            fontWeight: 900,
+            background: "linear-gradient(135deg, #FDE047 0%, #FBBF24 50%, #F97316 100%)",
             WebkitBackgroundClip: "text",
             WebkitTextFillColor: "transparent",
+            mb: 0.75,
           }}
-          mb={1}
         >
           {victoryData.isPlayer ? "🏆 ARENA CHAMPION 🏆" : "🥈 MATCH ENDED"}
         </Typography>
-        <Typography variant="body1" sx={{ color: TOKENS.textPrimary, mt: 1, mb: 2.5 }}>
+        <Typography variant="body2" sx={{ color: TOKENS.textSecondary, mb: 2.25, fontWeight: 600 }}>
           {victoryData.isPlayer
             ? "Congratulations! You reached the 550M end score and conquered the arena!"
             : `Bot ${victoryData.winnerName} reached the 550M end score first and won the round!`}
@@ -80,62 +84,62 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
         <Grid container spacing={1.5} sx={{ mb: 2 }}>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 {victoryData.isPlayer ? "FINAL" : "SCORE"}
               </Typography>
-              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
+              <Typography variant="h6" sx={{ color: TOKENS.accentPink, fontWeight: 900 }}>
                 {formatCubeValue(score)}
               </Typography>
             </Box>
           </Grid>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 BEST
               </Typography>
-              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.best }}>
+              <Typography variant="h6" sx={{ color: TOKENS.best, fontWeight: 900 }}>
                 {formatCubeValue(highScore)}
               </Typography>
             </Box>
           </Grid>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX} title="Completed Time">
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 CT
               </Typography>
               <Typography
                 variant="h6"
-                fontWeight={900}
                 sx={{
-                  color: "#38bdf8",
-                  fontFamily: '"JetBrains Mono", monospace',
+                  color: TOKENS.cyan,
+                  fontWeight: 800,
+                  fontFamily: TOKENS.fontMono,
                   fontVariantNumeric: "tabular-nums",
-                  fontSize: { xs: "0.95rem", sm: "1.1rem" },
+                  fontSize: { xs: "0.95rem", sm: "1.12rem" },
                 }}
               >
-                {formatCompletionTime(completionTimeMs || victoryData.completionTimeMs)}
+                {formatCompletionTime(finalCtMs)}
               </Typography>
             </Box>
           </Grid>
         </Grid>
       </Box>
 
-      {/* Score Submission Form (Champion only) */}
+      {/* Champion Score Submission Form */}
       {victoryData.isPlayer && (
         <Box
           component="form"
           onSubmit={onSubmitScore}
           sx={{
-            my: 2,
+            my: 1.5,
             p: 2.2,
             borderRadius: "16px",
             bgcolor: "rgba(251, 191, 36, 0.08)",
             border: "1.5px solid rgba(251, 191, 36, 0.35)",
-            boxShadow: "0 0 15px rgba(251, 191, 36, 0.15)",
+            boxShadow: "0 0 20px rgba(251, 191, 36, 0.14)",
           }}
         >
-          <Typography variant="subtitle2" fontWeight={700} sx={{ color: TOKENS.best, mb: 1.5 }}>
-            Submit your Champion score (550M) to global rankings!
+          <Typography variant="subtitle2" sx={{ color: TOKENS.best, fontWeight: 800, mb: 1.4 }}>
+            Submit your 550M Champion run ({formatCompletionTime(finalCtMs)}) to global rankings
           </Typography>
           <Box display="flex" gap={1.2}>
             <TextField
@@ -149,7 +153,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
               required
               id="victory-username-input"
               slotProps={{
-                input: { style: { color: "#fff", backgroundColor: "rgba(0,0,0,0.25)" } },
+                input: { style: { color: "#fff", backgroundColor: "rgba(7, 5, 20, 0.5)" } },
                 inputLabel: { style: { color: TOKENS.best } },
               }}
             />
@@ -159,11 +163,9 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
               variant="contained"
               disabled={isSubmitting}
               sx={{
-                background: "linear-gradient(to right, #fbbf24, #f57c00)",
-                color: "#fff",
-                textTransform: "none",
-                fontWeight: 800,
+                ...PRIMARY_CTA_SX,
                 px: 3,
+                borderRadius: "10px",
               }}
             >
               {isSubmitting ? "..." : "Submit"}
@@ -173,7 +175,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
       )}
 
       {/* Navigation buttons */}
-      <Box display="flex" flexDirection="column" gap={1.5}>
+      <Box display="flex" flexDirection="column" gap={1.4}>
         <Grid container spacing={1.5}>
           <Grid size={6}>
             <Button
@@ -183,11 +185,11 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
               variant="outlined"
               sx={{
                 borderColor: TOKENS.accent,
-                color: TOKENS.accent,
-                py: 1.5,
-                borderRadius: "12px",
+                color: TOKENS.accentLight,
+                py: 1.45,
+                borderRadius: "13px",
                 fontWeight: 800,
-                "&:hover": { borderColor: "#c084fc", bgcolor: "rgba(168, 85, 247, 0.12)" },
+                "&:hover": { borderColor: "#D8B4FE", bgcolor: "rgba(168, 85, 247, 0.14)" },
               }}
             >
               Play Again
@@ -200,10 +202,9 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
               fullWidth
               variant="contained"
               sx={{
-                background: "linear-gradient(to right, #fbbf24, #f57c00)",
-                py: 1.5,
-                borderRadius: "12px",
-                fontWeight: 800,
+                ...PRIMARY_CTA_SX,
+                py: 1.45,
+                borderRadius: "13px",
               }}
             >
               Home
@@ -217,17 +218,16 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
             variant="outlined"
             startIcon={<ShareIcon />}
             onClick={() => {
-              const ctLabel = formatCompletionTime(completionTimeMs || victoryData.completionTimeMs);
+              const ctLabel = formatCompletionTime(finalCtMs);
               const text = `I completed the DVCubie2026 Arena with a Champion score of 550M in ${ctLabel}! Play now on WorldNewzs!`;
               window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
             }}
             sx={{
-              borderRadius: "12px",
+              borderRadius: "13px",
               borderColor: "rgba(255,255,255,0.16)",
-              color: "#cbd5e1",
+              color: "#CBD5E1",
               py: 1.2,
-              textTransform: "none",
-              fontWeight: 600,
+              fontWeight: 700,
             }}
           >
             Share Victory

@@ -3,15 +3,21 @@ import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import PersonIcon from "@mui/icons-material/Person";
 import SettingsIcon from "@mui/icons-material/Settings";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import MonetizationOnIcon from "@mui/icons-material/MonetizationOn";
+import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
+import ArrowForwardIosRoundedIcon from "@mui/icons-material/ArrowForwardIosRounded";
 import { Link } from "react-router-dom";
-import { PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS, outlinedActionBtnSx } from "../styles";
+import { PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS, actionTileBtnSx } from "../styles";
 import { formatCompletionTime, formatCubeValue } from "../utils/format";
 import type { LeaderboardScore } from "../hooks/useLeaderboard";
+import { IsometricCubeIcon } from "../components/IsometricCubeIcon";
 
 interface HomeScreenProps {
   highScore: number;
@@ -73,108 +79,199 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ...SCREEN_CONTAINER_SX,
         textAlign: "center",
         alignItems: "center",
-        py: { xs: 2, sm: 3 },
-        px: { xs: 1, sm: 2 },
+        justifyContent: "space-between",
+        py: { xs: 1.5, sm: 2.5 },
+        px: { xs: 1, sm: 2.5 },
+        overflowY: "auto",
       }}
     >
-      {/* Title / Logo */}
+      {/* Hero Dashboard Cover Card */}
       <Box
         sx={{
-          background: "rgba(11, 13, 28, 0.72)",
-          border: `2.5px solid ${TOKENS.accentPink}`,
-          borderRadius: "24px",
-          px: { xs: 3.5, sm: 5 },
-          py: { xs: 2.2, sm: 3 },
-          boxShadow: "0 0 36px rgba(236, 72, 153, 0.35)",
-          mt: { xs: 2, sm: 1 },
+          width: "100%",
+          maxWidth: 560,
+          mt: { xs: 5.5, sm: 0.5 },
+          p: { xs: 2.2, sm: 3 },
+          borderRadius: "22px",
+          background:
+            "radial-gradient(ellipse at 50% 0%, rgba(168, 85, 247, 0.22) 0%, rgba(11, 13, 28, 0.92) 72%)",
+          border: "1px solid rgba(168, 85, 247, 0.42)",
+          boxShadow:
+            "0 16px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1)",
+          position: "relative",
+          overflow: "hidden",
         }}
       >
-        <Typography
-          variant="h3"
-          component="h1"
-          fontWeight={900}
-          sx={{ color: "#ffffff", letterSpacing: "-0.04em", lineHeight: 1 }}
-        >
-          CUBES
-        </Typography>
-        <Typography
-          variant="h4"
-          fontWeight={900}
-          sx={{
-            background: "linear-gradient(to right, #fbbf24, #f59e0b)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            letterSpacing: "-0.02em",
-            lineHeight: 1.15,
-          }}
-        >
-          2026.io
-        </Typography>
-        <Typography
-          variant="caption"
-          sx={{ color: TOKENS.textSecondary, display: "block", mt: 0.75, fontWeight: 600 }}
-        >
-          Cube-Merging Snake Arena · vs AI Bots
-        </Typography>
+        {/* Top Accent Shimmer Bar */}
         <Box
-          display="flex"
-          justifyContent="center"
-          alignItems="center"
-          flexWrap="wrap"
-          gap={{ xs: 1.2, sm: 2 }}
-          mt={1.75}
-        >
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: "18%",
+            right: "18%",
+            height: 2,
+            background: "linear-gradient(90deg, transparent, #A855F7, #EC4899, transparent)",
+          }}
+        />
+
+        {/* Brand Emblem + Wordmark */}
+        <Box display="flex" flexDirection="column" alignItems="center">
           <Box
-            sx={{
-              px: 1.4,
-              py: 0.55,
-              borderRadius: "10px",
-              bgcolor: "rgba(251, 191, 36, 0.1)",
-              border: "1px solid rgba(251, 191, 36, 0.28)",
-            }}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            gap={0.5}
+            mb={0.75}
+            sx={{ animation: "dvcubieFloat 3.4s ease-in-out infinite" }}
           >
-            <Typography variant="caption" sx={{ color: TOKENS.best, fontWeight: 800 }}>
-              BEST: {formatCubeValue(highScore)}
-            </Typography>
+            <IsometricCubeIcon color="#A855F7" label={2} size={34} />
+            <IsometricCubeIcon color="#FBBF24" label={4} labelColor="#422006" size={44} />
+            <IsometricCubeIcon color="#EC4899" label={8} size={34} />
           </Box>
-          <Box
-            sx={{
-              px: 1.4,
-              py: 0.55,
-              borderRadius: "10px",
-              bgcolor: "rgba(16, 185, 129, 0.1)",
-              border: "1px solid rgba(16, 185, 129, 0.28)",
-            }}
-          >
-            <Typography variant="caption" sx={{ color: TOKENS.success, fontWeight: 800 }}>
-              COINS: {coins}
-            </Typography>
-          </Box>
-          <Box
-            id="dashboard-completed-time"
-            title="Completed Time"
-            sx={{
-              px: 1.4,
-              py: 0.55,
-              borderRadius: "10px",
-              bgcolor: "rgba(56, 189, 248, 0.12)",
-              border: "1px solid rgba(56, 189, 248, 0.32)",
-            }}
-          >
+
+          <Box display="flex" alignItems="baseline" justifyContent="center" gap={0.8}>
             <Typography
-              variant="caption"
+              variant="h3"
+              component="h1"
               sx={{
-                color: "#38bdf8",
-                fontWeight: 800,
-                fontVariantNumeric: "tabular-nums",
+                fontWeight: 900,
+                fontSize: { xs: "2.15rem", sm: "2.75rem" },
+                color: "#FFFFFF",
+                letterSpacing: "-0.03em",
+                lineHeight: 1,
+                textShadow: "0 4px 18px rgba(168, 85, 247, 0.35)",
               }}
             >
-              CT: {formatCompletionTime(bestCompletionTimeMs)}
+              CUBES
+            </Typography>
+            <Typography
+              variant="h3"
+              component="span"
+              sx={{
+                fontWeight: 900,
+                fontSize: { xs: "2.15rem", sm: "2.75rem" },
+                background: "linear-gradient(135deg, #FDE047 0%, #FBBF24 45%, #F97316 100%)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+                letterSpacing: "-0.03em",
+                lineHeight: 1,
+              }}
+            >
+              2026.io
             </Typography>
           </Box>
+
+          <Typography
+            variant="body2"
+            sx={{
+              color: TOKENS.textSecondary,
+              mt: 0.75,
+              fontWeight: 600,
+              fontSize: { xs: "0.78rem", sm: "0.86rem" },
+              letterSpacing: "0.02em",
+            }}
+          >
+            Cube-Merging Snake Arena · vs AI Bots
+          </Typography>
         </Box>
 
-        {/* Global #1 Best Scorer (Name + Score + CT) */}
+        {/* Unified 3-Metric Player Strip: BEST | COINS | CT */}
+        <Grid container spacing={1.2} sx={{ mt: 2 }}>
+          <Grid size={4}>
+            <Box
+              sx={{
+                py: 1,
+                px: 1,
+                borderRadius: "13px",
+                bgcolor: "rgba(251, 191, 36, 0.08)",
+                border: "1px solid rgba(251, 191, 36, 0.25)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+              }}
+            >
+              <Box display="flex" alignItems="center" gap={0.4} mb={0.2}>
+                <StarRoundedIcon sx={{ fontSize: 14, color: TOKENS.best }} />
+                <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.66rem", letterSpacing: "0.06em" }}>
+                  BEST
+                </Typography>
+              </Box>
+              <Typography
+                variant="subtitle1"
+                sx={{ color: TOKENS.best, fontWeight: 900, lineHeight: 1.1, fontSize: { xs: "0.98rem", sm: "1.1rem" } }}
+              >
+                {formatCubeValue(highScore)}
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={4}>
+            <Box
+              sx={{
+                py: 1,
+                px: 1,
+                borderRadius: "13px",
+                bgcolor: "rgba(16, 185, 129, 0.08)",
+                border: "1px solid rgba(16, 185, 129, 0.25)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+              }}
+            >
+              <Box display="flex" alignItems="center" gap={0.4} mb={0.2}>
+                <MonetizationOnIcon sx={{ fontSize: 14, color: TOKENS.success }} />
+                <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.66rem", letterSpacing: "0.06em" }}>
+                  COINS
+                </Typography>
+              </Box>
+              <Typography
+                variant="subtitle1"
+                sx={{ color: TOKENS.success, fontWeight: 900, lineHeight: 1.1, fontSize: { xs: "0.98rem", sm: "1.1rem" } }}
+              >
+                {coins}
+              </Typography>
+            </Box>
+          </Grid>
+
+          <Grid size={4}>
+            <Box
+              id="dashboard-completed-time"
+              title="Completed Time"
+              sx={{
+                py: 1,
+                px: 1,
+                borderRadius: "13px",
+                bgcolor: "rgba(56, 189, 248, 0.09)",
+                border: "1px solid rgba(56, 189, 248, 0.28)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+              }}
+            >
+              <Box display="flex" alignItems="center" gap={0.4} mb={0.2}>
+                <TimerOutlinedIcon sx={{ fontSize: 14, color: TOKENS.cyan }} />
+                <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.66rem", letterSpacing: "0.06em" }}>
+                  CT
+                </Typography>
+              </Box>
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  color: TOKENS.cyan,
+                  fontWeight: 800,
+                  lineHeight: 1.1,
+                  fontFamily: TOKENS.fontMono,
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: { xs: "0.84rem", sm: "0.98rem" },
+                }}
+              >
+                {formatCompletionTime(bestCompletionTimeMs)}
+              </Typography>
+            </Box>
+          </Grid>
+        </Grid>
+
+        {/* Global #1 Top Scorer Champion Strip */}
         <Box
           id="dashboard-best-scorer"
           role="button"
@@ -188,108 +285,120 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
           title="View Global Leaderboard"
           sx={{
-            mt: 1.5,
+            mt: 1.35,
             px: { xs: 1.4, sm: 2 },
-            py: 0.75,
-            borderRadius: "12px",
-            bgcolor: "rgba(168, 85, 247, 0.1)",
-            border: "1px solid rgba(251, 191, 36, 0.28)",
-            display: "inline-flex",
+            py: 0.9,
+            borderRadius: "13px",
+            background: "linear-gradient(90deg, rgba(168, 85, 247, 0.14) 0%, rgba(251, 191, 36, 0.1) 100%)",
+            border: "1px solid rgba(251, 191, 36, 0.3)",
+            display: "flex",
             alignItems: "center",
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: { xs: 0.7, sm: 1 },
-            maxWidth: "100%",
+            justifyContent: "space-between",
+            gap: 1,
             cursor: "pointer",
-            transition: "all 0.15s ease",
+            transition: "all 0.16s ease",
             "&:hover": {
-              bgcolor: "rgba(168, 85, 247, 0.18)",
+              background: "linear-gradient(90deg, rgba(168, 85, 247, 0.22) 0%, rgba(251, 191, 36, 0.16) 100%)",
               borderColor: "rgba(251, 191, 36, 0.55)",
             },
           }}
         >
-          <EmojiEventsIcon sx={{ fontSize: 16, color: TOKENS.best }} />
-          <Typography
-            variant="caption"
-            sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.7rem", letterSpacing: "0.02em" }}
-          >
-            TOP SCORER:
-          </Typography>
-          <Typography
-            id="dashboard-best-scorer-name"
-            variant="caption"
-            sx={{
-              color: TOKENS.best,
-              fontWeight: 900,
-              fontSize: "0.75rem",
-              maxWidth: { xs: 130, sm: 180 },
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {displayTopScorer ? displayTopScorer.username : "—"}
-          </Typography>
-          {displayTopScorer && (
-            <>
-              <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.28)", fontWeight: 700 }}>
-                ·
-              </Typography>
+          <Box display="flex" alignItems="center" gap={0.8} minWidth={0}>
+            <EmojiEventsIcon sx={{ fontSize: 18, color: TOKENS.best, flexShrink: 0 }} />
+            <Typography
+              variant="caption"
+              sx={{
+                color: TOKENS.textSecondary,
+                fontWeight: 700,
+                fontSize: "0.68rem",
+                letterSpacing: "0.05em",
+                flexShrink: 0,
+              }}
+            >
+              TOP SCORER
+            </Typography>
+            <Typography
+              id="dashboard-best-scorer-name"
+              variant="body2"
+              sx={{
+                color: TOKENS.best,
+                fontWeight: 800,
+                fontSize: { xs: "0.8rem", sm: "0.86rem" },
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {displayTopScorer ? displayTopScorer.username : "—"}
+            </Typography>
+          </Box>
+
+          <Box display="flex" alignItems="center" gap={1} flexShrink={0}>
+            {displayTopScorer && (
               <Typography
                 variant="caption"
-                sx={{ color: TOKENS.accentPink, fontWeight: 800, fontSize: "0.74rem" }}
+                sx={{
+                  color: TOKENS.accentPink,
+                  fontWeight: 800,
+                  fontSize: { xs: "0.75rem", sm: "0.8rem" },
+                }}
               >
                 {formatCubeValue(displayTopScorer.points)}
                 {displayTopScorer.points >= 500_000_000 ? " 🥇" : ""}
               </Typography>
-            </>
-          )}
-          <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.28)", fontWeight: 700 }}>
-            ·
-          </Typography>
-          <Typography
-            id="dashboard-best-scorer-ct"
-            variant="caption"
-            sx={{
-              color: "#38bdf8",
-              fontWeight: 800,
-              fontSize: "0.74rem",
-              fontFamily: '"JetBrains Mono", monospace',
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            CT: {formatCompletionTime(displayTopScorer?.completionTimeMs)}
-          </Typography>
+            )}
+            <Typography
+              id="dashboard-best-scorer-ct"
+              variant="caption"
+              sx={{
+                color: TOKENS.cyan,
+                fontWeight: 700,
+                fontSize: { xs: "0.72rem", sm: "0.78rem" },
+                fontFamily: TOKENS.fontMono,
+                fontVariantNumeric: "tabular-nums",
+                bgcolor: "rgba(11, 13, 28, 0.65)",
+                px: 0.9,
+                py: 0.25,
+                borderRadius: "7px",
+                border: "1px solid rgba(56, 189, 248, 0.25)",
+              }}
+            >
+              CT {formatCompletionTime(displayTopScorer?.completionTimeMs)}
+            </Typography>
+            <ArrowForwardIosRoundedIcon sx={{ fontSize: 12, color: TOKENS.textSecondary }} />
+          </Box>
         </Box>
       </Box>
 
-      {/* Primary PLAY Button */}
-      <Button
-        onClick={onPlay}
-        variant="contained"
-        id="home-play-btn"
-        sx={{
-          ...PRIMARY_CTA_SX,
-          height: { xs: 62, sm: 70 },
-          px: { xs: 5, sm: 7 },
-          fontSize: { xs: "1.45rem", sm: "1.7rem" },
-          borderRadius: "20px",
-          my: 2,
-        }}
-      >
-        Play Arena
-      </Button>
+      {/* Primary PLAY ARENA CTA */}
+      <Box sx={{ width: "100%", maxWidth: 560, my: { xs: 1.5, sm: 2 } }}>
+        <Button
+          onClick={onPlay}
+          variant="contained"
+          fullWidth
+          id="home-play-btn"
+          startIcon={<PlayArrowRoundedIcon sx={{ fontSize: "2rem !important" }} />}
+          sx={{
+            ...PRIMARY_CTA_SX,
+            height: { xs: 58, sm: 64 },
+            fontSize: { xs: "1.25rem", sm: "1.45rem" },
+            borderRadius: "18px",
+            animation: "dvcubiePulseRing 2.6s ease-in-out infinite",
+          }}
+        >
+          Play Arena
+        </Button>
+      </Box>
 
-      {/* Secondary Buttons Grid */}
-      <Grid container spacing={1.5} sx={{ width: "100%", maxWidth: 520 }}>
+      {/* Secondary Action Tiles Grid */}
+      <Grid container spacing={1.3} sx={{ width: "100%", maxWidth: 560 }}>
         <Grid size={6}>
           <Button
             id="home-shop-btn"
             onClick={onOpenShop}
             fullWidth
-            variant="outlined"
-            startIcon={<ShoppingBagIcon />}
-            sx={outlinedActionBtnSx(TOKENS.accent)}
+            startIcon={<ShoppingBagIcon sx={{ fontSize: 18 }} />}
+            sx={actionTileBtnSx(TOKENS.accent)}
           >
             Skins & Shop
           </Button>
@@ -299,9 +408,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             id="home-leaderboard-btn"
             onClick={onOpenLeaderboard}
             fullWidth
-            variant="outlined"
-            startIcon={<EmojiEventsIcon />}
-            sx={outlinedActionBtnSx(TOKENS.accentPink)}
+            startIcon={<EmojiEventsIcon sx={{ fontSize: 18 }} />}
+            sx={actionTileBtnSx(TOKENS.accentPink)}
           >
             Leaderboard
           </Button>
@@ -311,9 +419,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             id="home-profile-btn"
             onClick={onOpenProfile}
             fullWidth
-            variant="outlined"
-            startIcon={<PersonIcon />}
-            sx={outlinedActionBtnSx("#3b82f6")}
+            startIcon={<PersonIcon sx={{ fontSize: 18 }} />}
+            sx={actionTileBtnSx(TOKENS.cyan)}
           >
             Profile / Medals
           </Button>
@@ -323,9 +430,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             id="home-settings-btn"
             onClick={onOpenSettings}
             fullWidth
-            variant="outlined"
-            startIcon={<SettingsIcon />}
-            sx={outlinedActionBtnSx(TOKENS.accent)}
+            startIcon={<SettingsIcon sx={{ fontSize: 18 }} />}
+            sx={actionTileBtnSx(TOKENS.accentLight)}
           >
             Settings
           </Button>
@@ -335,24 +441,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             id="home-tutorial-btn"
             onClick={onOpenTutorial}
             fullWidth
-            variant="outlined"
-            startIcon={<HelpOutlineIcon />}
-            sx={outlinedActionBtnSx("#cbd5e1")}
+            startIcon={<HelpOutlineIcon sx={{ fontSize: 18 }} />}
+            sx={{
+              ...actionTileBtnSx("#94A3B8"),
+              justifyContent: "center",
+            }}
           >
             How to Play
           </Button>
         </Grid>
       </Grid>
 
-      {/* Back to games list link */}
+      {/* Footer Exit Link */}
       <Box mt={1}>
         <Button
           id="home-exit-portal-btn"
           component={Link}
           to="/gaming"
-          sx={{ color: "#94a3b8", textTransform: "none", fontWeight: 600 }}
+          size="small"
+          sx={{
+            color: TOKENS.textSecondary,
+            textTransform: "none",
+            fontWeight: 600,
+            fontSize: "0.82rem",
+            "&:hover": { color: "#FFFFFF", bgcolor: "rgba(255,255,255,0.06)" },
+          }}
         >
-          Exit to Games Portal
+          ← Exit to Games Portal
         </Button>
       </Box>
     </Box>

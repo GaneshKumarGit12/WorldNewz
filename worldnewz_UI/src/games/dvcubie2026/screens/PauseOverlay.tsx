@@ -6,7 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import CloseIcon from "@mui/icons-material/Close";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import { TOKENS } from "../styles";
 
 interface PauseOverlayProps {
@@ -38,28 +38,28 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
         position: "absolute",
         inset: 0,
         zIndex: 2000,
-        bgcolor: "rgba(7, 5, 20, 0.78)",
-        backdropFilter: "blur(6px)",
+        bgcolor: "rgba(7, 5, 20, 0.82)",
+        backdropFilter: "blur(8px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        animation: "fadeIn 0.2s ease-out",
+        animation: "dvcubieFadeIn 0.2s ease-out",
       }}
     >
       <Box
         sx={{
-          maxWidth: 400,
+          maxWidth: 390,
           width: "90%",
-          background: `linear-gradient(135deg, ${TOKENS.shell} 0%, ${TOKENS.arena} 100%)`,
-          border: `2px solid ${TOKENS.accent}`,
-          boxShadow: "0 0 35px rgba(168, 85, 247, 0.45)",
+          background: `linear-gradient(165deg, ${TOKENS.shell} 0%, ${TOKENS.arena} 100%)`,
+          border: `1.5px solid rgba(168, 85, 247, 0.55)`,
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.65), 0 0 32px rgba(168, 85, 247, 0.25)",
           color: "#fff",
-          borderRadius: "24px",
-          p: 3.5,
+          borderRadius: "22px",
+          p: 3.25,
           textAlign: "center",
           display: "flex",
           flexDirection: "column",
-          gap: 2,
+          gap: 1.6,
           position: "relative",
         }}
       >
@@ -71,14 +71,14 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
             top: 12,
             right: 12,
             color: TOKENS.textSecondary,
-            "&:hover": { color: "#fff" },
+            "&:hover": { color: "#fff", bgcolor: "rgba(255,255,255,0.08)" },
           }}
           aria-label="Resume game"
         >
           <CloseIcon />
         </IconButton>
 
-        <Typography variant="h5" fontWeight={900} sx={{ color: TOKENS.accent, mb: 0.5 }}>
+        <Typography variant="h5" sx={{ color: "#FFFFFF", fontWeight: 900, mb: 0.5 }}>
           Game Paused
         </Typography>
 
@@ -86,13 +86,14 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
           id="pause-resume-btn"
           onClick={onResume}
           variant="contained"
-          startIcon={<PlayArrowIcon />}
+          startIcon={<PlayArrowRoundedIcon />}
           sx={{
-            background: "linear-gradient(to right, #10b981, #059669)",
+            background: "linear-gradient(135deg, #10B981, #059669)",
+            color: "#FFFFFF",
             fontWeight: 900,
-            py: 1.4,
-            borderRadius: "12px",
-            fontSize: "1.05rem",
+            py: 1.35,
+            borderRadius: "13px",
+            fontSize: "1.02rem",
           }}
         >
           Resume
@@ -103,10 +104,11 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
           onClick={onRestart}
           variant="contained"
           sx={{
-            background: "linear-gradient(to right, #f59e0b, #d97706)",
-            fontWeight: 800,
+            background: "linear-gradient(135deg, #FBBF24, #F57C00)",
+            color: "#180A00",
+            fontWeight: 900,
             py: 1.2,
-            borderRadius: "12px",
+            borderRadius: "13px",
           }}
         >
           Restart
@@ -117,12 +119,12 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
           onClick={onMainMenu}
           variant="outlined"
           sx={{
-            borderColor: "rgba(148, 163, 184, 0.35)",
-            color: "#cbd5e1",
-            py: 1.2,
-            borderRadius: "12px",
-            textTransform: "none",
-            fontWeight: 600,
+            borderColor: "rgba(255, 255, 255, 0.16)",
+            color: "#E2E8F0",
+            py: 1.15,
+            borderRadius: "13px",
+            fontWeight: 700,
+            "&:hover": { borderColor: TOKENS.accent, bgcolor: "rgba(168, 85, 247, 0.12)" },
           }}
         >
           Main Menu
@@ -131,12 +133,12 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
         {/* Live Sound, Music & Vibration Toggles */}
         <Box
           sx={{
-            mt: 1,
-            pt: 2,
-            borderTop: "1px solid rgba(255,255,255,0.08)",
+            mt: 0.75,
+            pt: 1.75,
+            borderTop: `1px solid ${TOKENS.borderSubtle}`,
             display: "flex",
             flexDirection: "column",
-            gap: 1,
+            gap: 0.75,
             textAlign: "left",
           }}
         >
@@ -146,11 +148,11 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
                 id="pause-sound-switch"
                 checked={soundEnabled}
                 onChange={(e) => onToggleSound(e.target.checked)}
-                color="secondary"
+                color="primary"
                 size="small"
               />
             }
-            label={<Typography variant="body2" color="#cbd5e1">🔊 Sound On/Off</Typography>}
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>🔊 Sound Effects</Typography>}
           />
           <FormControlLabel
             control={
@@ -158,11 +160,11 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
                 id="pause-music-switch"
                 checked={musicEnabled}
                 onChange={(e) => onToggleMusic(e.target.checked)}
-                color="secondary"
+                color="primary"
                 size="small"
               />
             }
-            label={<Typography variant="body2" color="#cbd5e1">🎵 Music On/Off</Typography>}
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>🎵 Ambient Music</Typography>}
           />
           <FormControlLabel
             control={
@@ -170,11 +172,11 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
                 id="pause-vibration-switch"
                 checked={vibrationEnabled}
                 onChange={(e) => onToggleVibration(e.target.checked)}
-                color="secondary"
+                color="primary"
                 size="small"
               />
             }
-            label={<Typography variant="body2" color="#cbd5e1">📳 Vibration On/Off</Typography>}
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>📳 Haptic Vibration</Typography>}
           />
         </Box>
       </Box>

@@ -34,32 +34,34 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       slotProps={{
         paper: {
           sx: {
-            background: `linear-gradient(135deg, ${TOKENS.shell}, ${TOKENS.arena})`,
-            border: `2px solid ${TOKENS.accent}`,
+            background: `linear-gradient(165deg, ${TOKENS.shell}, ${TOKENS.arena})`,
+            border: `1.5px solid rgba(168, 85, 247, 0.55)`,
             borderRadius: "20px",
+            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.65)",
             color: "#fff",
             p: 1.5,
+            minWidth: { xs: 280, sm: 340 },
           },
         },
       }}
     >
       <DialogTitle sx={{ textAlign: "center", pb: 1 }}>
-        <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.accent }}>
+        <Typography variant="h6" sx={{ color: "#FFFFFF", fontWeight: 900 }}>
           Game Settings
         </Typography>
       </DialogTitle>
       <DialogContent>
-        <Box display="flex" flexDirection="column" gap={1.5} mt={1}>
+        <Box display="flex" flexDirection="column" gap={1.25} mt={1}>
           <FormControlLabel
             control={
               <Switch
                 id="settings-hide-search-switch"
                 checked={hideSearch}
                 onChange={(e) => onToggleSearch(e.target.checked)}
-                color="secondary"
+                color="primary"
               />
             }
-            label={<Typography variant="body2" color="#cbd5e1">Auto-Hide Search Bar</Typography>}
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>Auto-Hide Search Bar</Typography>}
           />
           <FormControlLabel
             control={
@@ -67,16 +69,28 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 id="settings-hide-badges-switch"
                 checked={hideBadges}
                 onChange={(e) => onToggleBadges(e.target.checked)}
-                color="secondary"
+                color="primary"
               />
             }
-            label={<Typography variant="body2" color="#cbd5e1">Auto-Hide Header Badges</Typography>}
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>Auto-Hide Header Badges</Typography>}
           />
         </Box>
       </DialogContent>
-      <DialogActions>
-        <Button id="settings-close-btn" onClick={onClose} sx={{ color: TOKENS.accent, fontWeight: 700 }}>
-          Close
+      <DialogActions sx={{ px: 2.5, pb: 1.5 }}>
+        <Button
+          id="settings-close-btn"
+          onClick={onClose}
+          variant="contained"
+          fullWidth
+          sx={{
+            bgcolor: TOKENS.accent,
+            color: "#fff",
+            fontWeight: 800,
+            borderRadius: "11px",
+            "&:hover": { bgcolor: "#9333EA" },
+          }}
+        >
+          Done
         </Button>
       </DialogActions>
     </Dialog>

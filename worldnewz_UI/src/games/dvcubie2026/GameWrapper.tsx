@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import Typography from "@mui/material/Typography";
@@ -18,7 +19,7 @@ import type {
   SkinId,
   SnakeGrownPayload,
 } from "./scene/types";
-import { TOKENS } from "./styles";
+import { KEYFRAMES_CSS, TOKENS, dvcubieTheme } from "./styles";
 import { useGameAudio } from "./hooks/useGameAudio";
 import { useGameStorage, type Skin } from "./hooks/useGameStorage";
 import { useLeaderboard } from "./hooks/useLeaderboard";
@@ -400,7 +401,8 @@ const GameWrapper: React.FC = () => {
   }, []);
 
   return (
-    <>
+    <ThemeProvider theme={dvcubieTheme}>
+      <style>{KEYFRAMES_CSS}</style>
       <SEOMeta
         title="DVCubie2026 - Cubes 2048.io Snake Arena"
         description="Slide, collect, and merge 3D isometric cubes in DVCubie2026 Snake Arena. Outsmart AI bots, grab boosters, and climb the global leaderboard!"
@@ -413,10 +415,17 @@ const GameWrapper: React.FC = () => {
           position: "fixed",
           inset: 0,
           zIndex: 1300,
-          background: `radial-gradient(circle at 50% 35%, ${TOKENS.shell} 0%, ${TOKENS.page} 100%)`,
+          backgroundColor: TOKENS.page,
+          backgroundImage: `
+            radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.22) 0%, transparent 55%),
+            radial-gradient(circle at 85% 95%, rgba(236, 72, 153, 0.14) 0%, transparent 45%),
+            linear-gradient(rgba(30, 34, 64, 0.28) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(30, 34, 64, 0.28) 1px, transparent 1px)
+          `,
+          backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
           color: TOKENS.textPrimary,
           p: { xs: 0, sm: 2 },
-          fontFamily: '"Outfit", "Inter", sans-serif',
+          fontFamily: TOKENS.fontDisplay,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -427,14 +436,17 @@ const GameWrapper: React.FC = () => {
         <Card
           sx={{
             width: "100%",
-            maxWidth: { xs: "100%", sm: "768px", md: "1024px", lg: "1150px" },
-            height: { xs: "100vh", sm: "min(860px, 94vh)", lg: "min(920px, 95vh)" },
+            maxWidth: { xs: "100%", sm: "768px", md: "1024px", lg: "1140px" },
+            height: { xs: "100vh", sm: "min(860px, 94vh)", lg: "min(900px, 94vh)" },
             maxHeight: "100vh",
-            background: "rgba(21, 17, 46, 0.86)",
-            backdropFilter: "blur(18px)",
-            border: { xs: "none", sm: `2px solid ${TOKENS.accent}` },
+            background: `linear-gradient(165deg, rgba(21, 17, 46, 0.96) 0%, rgba(11, 13, 28, 0.98) 100%)`,
+            backdropFilter: "blur(20px)",
+            border: { xs: "none", sm: `1.5px solid rgba(168, 85, 247, 0.45)` },
             borderRadius: { xs: 0, sm: "24px" },
-            boxShadow: { xs: "none", sm: "0 0 45px rgba(168, 85, 247, 0.35)" },
+            boxShadow: {
+              xs: "none",
+              sm: "0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px rgba(168, 85, 247, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+            },
             display: "flex",
             flexDirection: "column",
             position: "relative",
@@ -635,7 +647,7 @@ const GameWrapper: React.FC = () => {
         onToggleBadges={(checked) => storage.updateHeaderSettings(storage.hideSearch, checked)}
         onClose={() => setShowSettingsDialog(false)}
       />
-    </>
+    </ThemeProvider>
   );
 };
 

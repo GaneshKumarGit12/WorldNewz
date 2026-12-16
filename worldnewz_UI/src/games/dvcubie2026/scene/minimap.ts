@@ -56,8 +56,8 @@ export class ArenaMinimap {
     const g = this.graphics;
     g.clear();
 
-    // Rounded radar backdrop
-    g.fillStyle(0x0b0d1c, 0.78);
+    // Rounded radar backdrop (opaque enough to block arena cubes underneath)
+    g.fillStyle(0x0b0d1c, 0.92);
     g.fillRoundedRect(x0, y0, size, size, 10);
     g.lineStyle(1.5, 0xa855f7, 0.45);
     g.strokeRoundedRect(x0, y0, size, size, 10);

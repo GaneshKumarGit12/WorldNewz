@@ -98,7 +98,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, ARENA_CONFIG.mapWidth, ARENA_CONFIG.mapHeight);
     this.cameras.main.setBounds(0, 0, ARENA_CONFIG.mapWidth, ARENA_CONFIG.mapHeight);
 
-    // Draw arena grid
+    // Draw V2 arena floor grid with major-intersection depth dots
     const gridGfx = this.add.graphics();
     gridGfx.setDepth(-1000);
     gridGfx.lineStyle(1, ARENA_CONFIG.gridLineColor, ARENA_CONFIG.gridLineAlpha);
@@ -109,8 +109,19 @@ export default class DVCubie2026Scene extends Phaser.Scene {
       gridGfx.lineBetween(0, y, ARENA_CONFIG.mapWidth, y);
     }
 
-    // Subtle arena outer boundary frame
-    gridGfx.lineStyle(4, ARENA_CONFIG.accentColor, 0.35);
+    // Major-grid node markers every 320px for spatial speed feedback
+    const majorStep = ARENA_CONFIG.gridStep * 4;
+    gridGfx.fillStyle(ARENA_CONFIG.accentColor, 0.22);
+    for (let x = majorStep; x < ARENA_CONFIG.mapWidth; x += majorStep) {
+      for (let y = majorStep; y < ARENA_CONFIG.mapHeight; y += majorStep) {
+        gridGfx.fillCircle(x, y, 3);
+      }
+    }
+
+    // Crisp glowing arena outer boundary
+    gridGfx.lineStyle(8, ARENA_CONFIG.accentColor, 0.14);
+    gridGfx.strokeRect(4, 4, ARENA_CONFIG.mapWidth - 8, ARENA_CONFIG.mapHeight - 8);
+    gridGfx.lineStyle(2.5, ARENA_CONFIG.accentColor, 0.6);
     gridGfx.strokeRect(2, 2, ARENA_CONFIG.mapWidth - 4, ARENA_CONFIG.mapHeight - 4);
 
     // Dynamic textures

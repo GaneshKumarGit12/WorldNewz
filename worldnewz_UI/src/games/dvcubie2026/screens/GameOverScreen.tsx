@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import ShareIcon from "@mui/icons-material/Share";
-import { GLASS_PANEL_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
+import { GLASS_PANEL_SX, PRIMARY_CTA_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
 import { formatCompletionTime, formatCubeValue } from "../utils/format";
 
 interface GameOverScreenProps {
@@ -37,48 +37,50 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
       sx={{
         ...SCREEN_CONTAINER_SX,
         textAlign: "center",
-        px: { xs: 1, sm: 2 },
+        px: { xs: 1, sm: 2.5 },
         py: 2,
+        maxWidth: 640,
+        mx: "auto",
       }}
     >
       <Box>
         <EmojiEventsIcon sx={{ fontSize: 48, color: TOKENS.best, mb: 0.75 }} />
-        <Typography variant="h4" fontWeight={900} sx={{ color: TOKENS.danger, mb: 2 }}>
+        <Typography variant="h4" sx={{ color: TOKENS.danger, fontWeight: 900, mb: 2 }}>
           GAME OVER
         </Typography>
 
         <Grid container spacing={1.5} sx={{ mb: 2 }}>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 SCORE
               </Typography>
-              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.accentPink }}>
+              <Typography variant="h6" sx={{ color: TOKENS.accentPink, fontWeight: 900 }}>
                 {formatCubeValue(score)}
               </Typography>
             </Box>
           </Grid>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX}>
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 BEST
               </Typography>
-              <Typography variant="h6" fontWeight={900} sx={{ color: TOKENS.best }}>
+              <Typography variant="h6" sx={{ color: TOKENS.best, fontWeight: 900 }}>
                 {formatCubeValue(highScore)}
               </Typography>
             </Box>
           </Grid>
           <Grid size={4}>
             <Box sx={GLASS_PANEL_SX} title="Completed Time">
-              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem" }}>
+              <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 700, fontSize: "0.65rem", letterSpacing: "0.06em" }}>
                 CT
               </Typography>
               <Typography
                 variant="h6"
-                fontWeight={900}
                 sx={{
-                  color: "#38bdf8",
-                  fontFamily: '"JetBrains Mono", monospace',
+                  color: TOKENS.cyan,
+                  fontWeight: 800,
+                  fontFamily: TOKENS.fontMono,
                   fontVariantNumeric: "tabular-nums",
                   fontSize: { xs: "0.95rem", sm: "1.1rem" },
                 }}
@@ -91,31 +93,24 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
       </Box>
 
       {/* Score Submission Form */}
-      <Box
-        component="form"
-        onSubmit={onSubmitScore}
-        sx={{
-          ...GLASS_PANEL_SX,
-          my: 2,
-        }}
-      >
-        <Typography variant="subtitle2" fontWeight={700} color="#cbd5e1" mb={1.5}>
-          Submit your score ({formatCubeValue(score)}) to global rankings!
+      <Box component="form" onSubmit={onSubmitScore} sx={{ ...GLASS_PANEL_SX, my: 1.5 }}>
+        <Typography variant="subtitle2" sx={{ color: "#E2E8F0", fontWeight: 700, mb: 1.5 }}>
+          Submit your score ({formatCubeValue(score)}) to global rankings
         </Typography>
         <Box display="flex" gap={1.2}>
           <TextField
             fullWidth
             variant="outlined"
             size="small"
-            label="Name"
+            label="Player Name"
             value={username}
             onChange={(e) => onUsernameChange(e.target.value)}
-            placeholder="Player name"
+            placeholder="Enter your name"
             required
             id="score-username-input"
             slotProps={{
-              input: { style: { color: "#fff", backgroundColor: "rgba(0,0,0,0.25)" } },
-              inputLabel: { style: { color: TOKENS.accent } },
+              input: { style: { color: "#fff", backgroundColor: "rgba(7, 5, 20, 0.5)" } },
+              inputLabel: { style: { color: TOKENS.accentLight } },
             }}
           />
           <Button
@@ -124,10 +119,11 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
             variant="contained"
             disabled={isSubmitting}
             sx={{
-              background: "linear-gradient(to right, #ec4899, #8b5cf6)",
-              textTransform: "none",
+              background: "linear-gradient(135deg, #EC4899, #A855F7)",
+              color: "#fff",
               fontWeight: 800,
               px: 3,
+              borderRadius: "10px",
             }}
           >
             {isSubmitting ? "..." : "Send"}
@@ -136,7 +132,7 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
       </Box>
 
       {/* Navigation buttons */}
-      <Box display="flex" flexDirection="column" gap={1.5}>
+      <Box display="flex" flexDirection="column" gap={1.4}>
         <Grid container spacing={1.5}>
           <Grid size={6}>
             <Button
@@ -145,13 +141,14 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
               fullWidth
               variant="contained"
               sx={{
-                background: "linear-gradient(to right, #10b981, #059669)",
-                py: 1.5,
-                borderRadius: "12px",
+                background: "linear-gradient(135deg, #10B981, #059669)",
+                color: "#fff",
+                py: 1.45,
+                borderRadius: "13px",
                 fontWeight: 800,
               }}
             >
-              Retry
+              Retry Arena
             </Button>
           </Grid>
           <Grid size={6}>
@@ -161,10 +158,9 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
               fullWidth
               variant="contained"
               sx={{
-                background: "linear-gradient(to right, #fbbf24, #f57c00)",
-                py: 1.5,
-                borderRadius: "12px",
-                fontWeight: 800,
+                ...PRIMARY_CTA_SX,
+                py: 1.45,
+                borderRadius: "13px",
               }}
             >
               Home
@@ -182,12 +178,11 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
           }}
           sx={{
-            borderRadius: "12px",
+            borderRadius: "13px",
             borderColor: "rgba(255,255,255,0.16)",
-            color: "#cbd5e1",
+            color: "#CBD5E1",
             py: 1.2,
-            textTransform: "none",
-            fontWeight: 600,
+            fontWeight: 700,
           }}
         >
           Share Score
