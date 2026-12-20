@@ -1,10 +1,9 @@
-import { HelmetProvider } from 'react-helmet-async';
 import type { ReactNode } from 'react';
 
 interface SEOProviderProps {
   children: ReactNode;
 }
 
-export const SEOProvider = ({ children }: SEOProviderProps) => (
-  <HelmetProvider>{children}</HelmetProvider>
-);
+// SEOMeta and JSONLDSchemas manage <head> directly in a React 19-safe way
+// without relying on react-helmet-async's HelmetProvider.
+export const SEOProvider = ({ children }: SEOProviderProps) => <>{children}</>;

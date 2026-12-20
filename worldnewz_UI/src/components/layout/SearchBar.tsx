@@ -124,9 +124,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             {!isExpanded && (
               <Typography 
                 variant="caption" 
+                component="button"
+                type="button"
                 onClick={handleToggleExpand}
                 sx={{ 
                   display: { xs: "none", sm: "inline-block" },
+                  background: "none",
+                  border: "none",
+                  p: 0,
                   cursor: "pointer", 
                   color: "var(--color-brand-accent)",
                   fontFamily: "var(--font-mono-telemetry)",

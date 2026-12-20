@@ -7,6 +7,7 @@ import Box from "@mui/material/Box";
 import "./index.css";
 
 import { AppThemeProvider } from "./context/ThemeContext";
+import { ToastProvider } from "./context/ToastContext";
 import App from "./App";
 import { SEOProvider } from "./seo/SEOProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -85,6 +86,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <SEOProvider>
       <AppThemeProvider>
+        <ToastProvider>
          <BrowserRouter>
           <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
@@ -119,11 +121,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                   <Route path="movies" element={<Movies />} />
                   <Route path="amazon-products" element={<AmazonProducts />} />
                   <Route path="amazon-proudcts" element={<Navigate to="/amazon-products" replace />} />
-                  <Route path="deals" element={<AmazonProducts />} />
+                  <Route path="deals" element={<Navigate to="/amazon-products" replace />} />
                   <Route path="jobs" element={<Jobs />} />
                   <Route path="trending-videos" element={<TrendingVideos />} />
-                  <Route path="videos" element={<TrendingVideos />} />
-                  <Route path="shorts" element={<TrendingVideos />} />
+                  <Route path="videos" element={<Navigate to="/trending-videos" replace />} />
+                  <Route path="shorts" element={<Navigate to="/trending-videos" replace />} />
                   <Route path="jobs/detail/:slug" element={<JobDetails />} />
                   <Route path="jobs/post-job" element={<PostJob />} />
                   <Route path="search" element={<Search />} />
@@ -134,7 +136,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                   <Route path="read" element={<ReadFullArticles />} />
                   <Route path="read-article" element={<ReadFullArticles />} />
                   <Route path="read-article/:id" element={<ReadFullArticles />} />
-                  <Route path="games" element={<PlayGamesPage />} />
+                  <Route path="games" element={<Navigate to="/play-games" replace />} />
                   <Route path="author/:slug" element={<AuthorBioPage />} />
                   <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
                   <Route path="terms" element={<TermsPage />} />
@@ -164,6 +166,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             </Suspense>
           </ErrorBoundary>
         </BrowserRouter>
+        </ToastProvider>
       </AppThemeProvider>
     </SEOProvider>
   </React.StrictMode>

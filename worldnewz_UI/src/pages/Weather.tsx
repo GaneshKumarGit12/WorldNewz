@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useToast } from "../context/ToastContext";
 import { useOutletContext } from "react-router-dom";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
@@ -160,6 +161,7 @@ const formatDateDayName = (dateStr?: string) => {
 };
 
 export const Weather: React.FC = () => {
+  const { showToast } = useToast();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -240,7 +242,7 @@ export const Weather: React.FC = () => {
 
   const handleGpsDetect = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser.");
+      showToast("Geolocation is not supported by your browser.", "warning");
       return;
     }
     setLoading(true);
@@ -250,7 +252,7 @@ export const Weather: React.FC = () => {
       },
       (err) => {
         console.warn("GPS detection denied or failed:", err.message);
-        alert("Could not access your location. Showing regional forecast.");
+        showToast("Could not access your location. Showing regional forecast.", "info");
         loadWeatherData("Hyderabad");
       },
       { timeout: 10000 }
@@ -1268,7 +1270,7 @@ export const Weather: React.FC = () => {
                       variant="contained"
                       onClick={() => {
                         setNotifEnabled(!notifEnabled);
-                        alert(notifEnabled ? "Weather alerts muted." : "Automatic weather alerts enabled!");
+                        showToast(notifEnabled ? "Weather alerts muted." : "Automatic weather alerts enabled!", "success");
                       }}
                       sx={{
                         bgcolor: "#ffffff",

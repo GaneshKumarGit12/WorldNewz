@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, Suspense, lazy } from "react";
+import React, { useEffect, useState, useMemo, useRef, Suspense, lazy } from "react";
 import { useOutletContext, useNavigate, Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import { fetchDiscover } from "../api/apiClient";
@@ -31,6 +31,7 @@ import { formatTimeAgoLong } from "../utils/formatTime";
 import { fallbackDiscoverArticles } from "../utils/fallbackArticles";
 import { isArticleMatchingTopics } from "../utils/topicDefinitions";
 import { getCategoryFallbackImage } from "../utils/imageOptimizer";
+import { slugify } from "../utils/slugify";
 
 // Lazy load below-the-fold widgets to accelerate first contentful paint
 const ShoppingWidget = lazy(() => import("./ShoppingWidget").then(m => ({ default: m.ShoppingWidget })));
@@ -64,6 +65,7 @@ const Discover: React.FC = () => {
   const [_page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [followedTopics, setFollowedTopics] = useState<string[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [personalTab, setPersonalTab] = useState<"recommended" | "trending">("recommended");
@@ -88,10 +90,22 @@ const Discover: React.FC = () => {
     fetchDiscover({ query, page: currentPage, pageSize: 20 })
       .then((res) => {
         const data = Array.isArray(res.data?.articles) ? res.data.articles : [];
+        const inferCategory = (titleText: string, rawCat?: string): string => {
+          const validCats = ["politics", "technology", "business", "science", "health", "sports", "money", "entertainment", "travel", "food", "lifestyle", "gaming", "education", "opinion"];
+          if (rawCat && validCats.some(c => rawCat.toLowerCase().includes(c))) return rawCat;
+          const t = titleText.toLowerCase();
+          if (/\b(ai|tech|software|chip|cyber|apple|google|microsoft|nvidia)\b/.test(t)) return "Technology";
+          if (/\b(market|stock|bank|economy|gdp|inflation|fed|rbi|startup|merger)\b/.test(t)) return "Business";
+          if (/\b(cricket|football|soccer|nba|ipl|match|tournament|cup|athlete)\b/.test(t)) return "Sports";
+          if (/\b(election|senate|parliament|minister|policy|diplomacy|summit|g7)\b/.test(t)) return "Politics";
+          if (/\b(health|medical|vaccine|who|study|space|nasa|climate|science)\b/.test(t)) return "Science & Health";
+          return "News";
+        };
         const formattedData = data.map((a: any) => ({
           ...a,
           imageUrl: a.urlToImage || a.image,
-          category: a.source?.name || "News",
+          category: inferCategory(a.title || "", a.category),
+          source: a.source || (a.sourceName ? { name: a.sourceName } : undefined),
         }));
 
         if (formattedData.length === 0) {
@@ -132,29 +146,29 @@ const Discover: React.FC = () => {
   }, [normalizedSearchTerm]);
 
   useEffect(() => {
-    const handleScroll = () => {
-      if (
-        window.innerHeight + document.documentElement.scrollTop >=
-          document.documentElement.offsetHeight - 800 &&
-        hasMore &&
-        !isFetchingMore &&
-        !loading
-      ) {
-        setPage((prevPage) => {
-          const nextPage = prevPage + 1;
-          loadData(nextPage);
-          return nextPage;
-        });
-      }
-    };
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMore || isFetchingMore || loading) return;
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setPage((prevPage) => {
+            const nextPage = prevPage + 1;
+            loadData(nextPage);
+            return nextPage;
+          });
+        }
+      },
+      { rootMargin: "600px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
   }, [hasMore, isFetchingMore, loading, normalizedSearchTerm]);
 
   const handleArticleClick = (article: Article) => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    const titleSlug = article.title?.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase().substring(0, 50) || "article";
+    const titleSlug = slugify(article.title, 60);
     navigate(`/article/${titleSlug}`, { state: { article } });
   };
 
@@ -177,25 +191,44 @@ const Discover: React.FC = () => {
   const topStoriesGrid = useMemo(() => filteredArticles.slice(4, 12), [filteredArticles]);
   const globalNewsGrid = useMemo(() => filteredArticles.slice(12), [filteredArticles]);
 
-  // Wire ticker items with live UTC stamps & source tags
+  // Wire ticker items derived from real loaded articles (with graceful fallback)
   const wireTickerItems = useMemo(() => {
-    const baseline = [
-      { time: "14:02 UTC", title: "G7 Energy Ministers finalize transatlantic grid resilience protocol in Brussels", source: "REUTERS", category: "geopolitics" },
-      { time: "13:48 UTC", title: "NVIDIA announces next-gen neuromorphic chip cluster for real-time edge processing", source: "BLOOMBERG", category: "technology" },
-      { time: "13:22 UTC", title: "Reserve Bank of India expands cross-border UPI corridor to European monetary zone", source: "AP", category: "markets" },
-      { time: "12:55 UTC", title: "Global Summit delegates ratify compute sovereignty and cybersecurity accords", source: "AFP", category: "geopolitics" },
-      { time: "12:30 UTC", title: "WHO updates antimicrobial stewardship directives across 44 health authorities", source: "REUTERS", category: "science-health" },
-      { time: "12:10 UTC", title: "Federal Reserve reports steady disinflation indicators ahead of FOMC policy session", source: "FINANCIAL WIRE", category: "markets" },
+    const liveItems = filteredArticles.slice(0, 8).map((a) => {
+      const dateObj = a.publishedAt ? new Date(a.publishedAt) : null;
+      const time = dateObj && !Number.isNaN(dateObj.getTime())
+        ? `${dateObj.getUTCHours().toString().padStart(2, "0")}:${dateObj.getUTCMinutes().toString().padStart(2, "0")} UTC`
+        : "LATEST";
+      const cat = (a.category || "news").toLowerCase();
+      const bucket = /business|money|stock|market/.test(cat)
+        ? "markets"
+        : /politic|world|global/.test(cat)
+        ? "geopolitics"
+        : cat;
+      return {
+        time,
+        title: a.title || a.headline || "Latest update",
+        source: (typeof a.source === "string" ? a.source : a.source?.name || "WORLDNEWZS").toUpperCase(),
+        category: bucket,
+      };
+    });
+
+    const sourcePool = liveItems.length >= 3 ? liveItems : [
+      { time: "LATEST", title: "Global markets monitor central bank liquidity and policy guidance", source: "WORLDNEWZS", category: "markets" },
+      { time: "LATEST", title: "Major technology firms expand edge AI compute and security investments", source: "WORLDNEWZS", category: "technology" },
+      { time: "LATEST", title: "Diplomatic delegates advance regional energy and trade resilience frameworks", source: "WORLDNEWZS", category: "geopolitics" },
+      { time: "LATEST", title: "Health authorities release updated global public health monitoring briefs", source: "WORLDNEWZS", category: "science-health" },
     ];
 
     if (tickerFilter === "markets") {
-      return baseline.filter(i => i.category === "markets");
+      const filtered = sourcePool.filter(i => i.category === "markets");
+      return filtered.length > 0 ? filtered : sourcePool;
     }
     if (tickerFilter === "geopolitics") {
-      return baseline.filter(i => i.category === "geopolitics");
+      const filtered = sourcePool.filter(i => i.category === "geopolitics");
+      return filtered.length > 0 ? filtered : sourcePool;
     }
-    return baseline;
-  }, [tickerFilter]);
+    return sourcePool;
+  }, [filteredArticles, tickerFilter]);
 
   const recommendedArticles = useMemo(() => {
     try {
@@ -1531,6 +1564,9 @@ const Discover: React.FC = () => {
           <Suspense fallback={null}>
             <InternalLinkHub />
           </Suspense>
+
+          {/* IntersectionObserver sentinel for zero-jank infinite scroll */}
+          <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1 }} />
 
           {isFetchingMore && (
             <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>

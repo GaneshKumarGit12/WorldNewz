@@ -28,25 +28,26 @@ namespace WorldNewzWebAPI.Controllers
         [ResponseCache(Duration = 3600)]
         public async Task<IActionResult> GetKeywords(string category)
         {
-            var key = $"keywords_{category}";
+            var normalizedCategory = (category ?? "").Trim().ToLowerInvariant();
+            var today = DateTime.UtcNow.Date;
+            var key = $"keywords_{normalizedCategory}_{today:yyyy-MM-dd}";
             if (_cache.TryGetValue(key, out var cached)) return Ok(cached);
 
-            var today = DateTime.UtcNow.Date;
             var keywords = await _db.SeoKeywords
-                .Where(k => k.Category == category.ToLower() && k.Date == today)
+                .Where(k => k.Category == normalizedCategory && k.Date == today)
                 .FirstOrDefaultAsync();
 
             if (keywords == null)
             {
-                _log.LogInformation("Keywords not found for {Category} on {Date}. Triggering generation.", category, today);
+                _log.LogInformation("Keywords not found for {Category} on {Date}. Triggering generation.", normalizedCategory, today);
                 try
                 {
-                    keywords = await _keywords.GenerateKeywordsAsync(category.ToLower());
+                    keywords = await _keywords.GenerateKeywordsAsync(normalizedCategory);
                 }
                 catch (Exception ex)
                 {
-                    _log.LogError(ex, "Failed to generate keywords on demand for {Category}", category);
-                    return StatusCode(500, new { error = "Failed to generate keywords", details = ex.Message });
+                    _log.LogError(ex, "Failed to generate keywords on demand for {Category}", normalizedCategory);
+                    return StatusCode(500, new { error = "Failed to generate keywords" });
                 }
             }
 

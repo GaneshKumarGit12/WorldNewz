@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useToast } from "../context/ToastContext";
 import { 
   Box, Container, Typography, Paper, TextField, IconButton, Button, 
   Avatar, List, ListItem, Card, CardContent, Chip, CircularProgress, 
@@ -86,6 +87,7 @@ const DEFAULT_MODELS: ChatbotModelOption[] = [
 ];
 
 export const ChatbotPage: React.FC = () => {
+  const { showToast } = useToast();
   const { mode } = useColorMode();
   const isDark = mode === "dark";
 
@@ -276,7 +278,7 @@ export const ChatbotPage: React.FC = () => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice input is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
+      showToast("Voice input is not supported in this browser. Please use Google Chrome or Microsoft Edge.", "warning");
       return;
     }
 
@@ -308,7 +310,7 @@ export const ChatbotPage: React.FC = () => {
   // Text-To-Speech response reader
   const handleReadAloud = (text: string) => {
     if (!("speechSynthesis" in window)) {
-      alert("Speech synthesis is not supported in this browser.");
+      showToast("Speech synthesis is not supported in this browser.", "warning");
       return;
     }
     // Cancel existing synthesis

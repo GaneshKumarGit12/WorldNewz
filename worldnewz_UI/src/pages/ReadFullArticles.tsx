@@ -1,4 +1,5 @@
 import { useNavigate, useLocation, useParams, Link } from "react-router-dom";
+import { useToast } from "../context/ToastContext";
 import { Box, Typography, CardMedia, Button, Container, LinearProgress, Menu, MenuItem, ListItemIcon, ListItemText, Link as MuiLink, Avatar, Tooltip, IconButton, Chip } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -70,6 +71,7 @@ const generateEditorialFullText = (art: Article): string[] => {
 };
 
 const ReadFullArticles: React.FC = () => {
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams<{ id: string }>();
@@ -210,7 +212,7 @@ const ReadFullArticles: React.FC = () => {
 
   const handleToggleAudio = () => {
     if (!("speechSynthesis" in window)) {
-      alert("Text-to-speech audio reader is not supported in this browser.");
+      showToast("Text-to-speech audio reader is not supported in this browser.", "warning");
       return;
     }
 

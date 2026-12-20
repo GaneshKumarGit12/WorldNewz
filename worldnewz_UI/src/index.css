@@ -424,3 +424,23 @@ a:hover {
 .wire-ticker-animate:hover {
   animation-play-state: paused;
 }
+
+/* Accessible skip-to-content link (visible on keyboard focus) */
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #0f172a;
+  color: #ffffff;
+  padding: 10px 16px;
+  z-index: 99999;
+  border-radius: 0 0 8px 0;
+  font-weight: 600;
+  text-decoration: none;
+  outline: 2px solid #c83a15;
+  outline-offset: -2px;
+}
+
+.skip-to-content:focus {
+  left: 0;
+}

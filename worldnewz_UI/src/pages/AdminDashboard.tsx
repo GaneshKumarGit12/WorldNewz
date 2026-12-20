@@ -51,8 +51,10 @@ import type {
   QuizSubmissionHistoryItem 
 } from "../api/apiClient";
 import { SEOMeta } from "../seo/SEOMeta";
+import { useToast } from "../context/ToastContext";
 
 const AdminDashboard: React.FC = () => {
+  const { showToast } = useToast();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -85,7 +87,7 @@ const AdminDashboard: React.FC = () => {
   const [deleting, setDeleting] = useState<boolean>(false);
 
   // SMTP Settings Test States
-  const [smtpTestEmail, setSmtpTestEmail] = useState<string>("ganeshkumard56@gmail.com");
+  const [smtpTestEmail, setSmtpTestEmail] = useState<string>("");
   const [smtpTestLoading, setSmtpTestLoading] = useState<boolean>(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -185,7 +187,7 @@ const AdminDashboard: React.FC = () => {
       }
     } catch (err: any) {
       console.error("Delete operation failed:", err);
-      alert(err.response?.data?.error || "Delete operation failed.");
+      showToast(err.response?.data?.error || "Delete operation failed.", "error");
     } finally {
       // Always refresh local state list to synchronize with database
       loadTabData(adminToken);
@@ -202,7 +204,7 @@ const AdminDashboard: React.FC = () => {
       loadTabData(adminToken);
     } catch (err: any) {
       console.error("Manual verification failed:", err);
-      alert(err.response?.data?.error || "Manual verification failed.");
+      showToast(err.response?.data?.error || "Manual verification failed.", "error");
     }
   };
 

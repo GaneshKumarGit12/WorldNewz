@@ -102,9 +102,11 @@ const ResultPage: React.FC = () => {
     setImgSrc(optimizedUrl);
   }, [optimizedUrl]);
 
-  const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-    const target = e.currentTarget;
-    target.style.display = "none";
+  const handleImageError = () => {
+    const fallback = getCategoryFallbackImage(article?.category, article?.title || article?.headline);
+    if (imgSrc !== fallback) {
+      setImgSrc(fallback);
+    }
   };
   const { 
     getEngagement, 
@@ -177,40 +179,12 @@ const ResultPage: React.FC = () => {
               verified: true
             });
           } else {
-            // Construct fallback article with exact slug title so direct link works cleanly!
-            const fallbackArticle: Article = {
-              title: rawTitle,
-              headline: rawTitle,
-              summary: `Comprehensive editorial analysis and news breakdown on ${rawTitle.toLowerCase()}. Read verified reporting and context on WorldNewzs.`,
-              description: `Comprehensive editorial analysis and news breakdown on ${rawTitle.toLowerCase()}. Read verified reporting and context on WorldNewzs.`,
-              category: inferredCategory,
-              url: `https://worldnewzs.in/article/${id}`,
-              urlToImage: fallbackImg,
-              imageUrl: fallbackImg,
-              publishedAt: new Date().toISOString(),
-              source: { name: "WorldNewzs Editorial Desk" },
-              verified: true
-            };
-            setArticle(fallbackArticle);
+            setArticle(null);
           }
         })
         .catch((err) => {
           console.error("Error looking up article by slug:", err);
-          const fallbackImg = getCategoryFallbackImage(inferredCategory, rawTitle);
-          const fallbackArticle: Article = {
-            title: rawTitle,
-            headline: rawTitle,
-            summary: `Comprehensive editorial analysis and news breakdown on ${rawTitle.toLowerCase()}. Read verified reporting and context on WorldNewzs.`,
-            description: `Comprehensive editorial analysis and news breakdown on ${rawTitle.toLowerCase()}. Read verified reporting and context on WorldNewzs.`,
-            category: inferredCategory,
-            url: `https://worldnewzs.in/article/${id}`,
-            urlToImage: fallbackImg,
-            imageUrl: fallbackImg,
-            publishedAt: new Date().toISOString(),
-            source: { name: "WorldNewzs Editorial Desk" },
-            verified: true
-          };
-          setArticle(fallbackArticle);
+          setArticle(null);
         })
         .finally(() => {
           setLoading(false);
@@ -381,6 +355,7 @@ const ResultPage: React.FC = () => {
           title: article.headline || article.title,
           summary: article.summary || article.description || "",
           url: `${SITE_URL}/article/${id}`,
+          sourceUrl: article.url,
           imageUrl: article.urlToImage || article.imageUrl || "",
           publishedAt: article.publishedAt || "",
           category: article.category || "",

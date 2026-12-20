@@ -24,26 +24,32 @@ namespace WorldNewzWebAPI.Controllers
 
         private string GenerateSlug(string title)
         {
-            if (string.IsNullOrEmpty(title)) return "article";
-            
+            if (string.IsNullOrWhiteSpace(title)) return "article";
+
             var sb = new StringBuilder();
+            bool lastWasDash = false;
             foreach (char c in title)
             {
                 if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
                 {
-                    sb.Append(char.ToLower(c));
+                    sb.Append(char.ToLowerInvariant(c));
+                    lastWasDash = false;
                 }
-                else
+                else if (!lastWasDash && sb.Length > 0)
                 {
                     sb.Append('-');
+                    lastWasDash = true;
                 }
             }
-            var slug = sb.ToString();
-            if (slug.Length > 50)
+
+            var slug = sb.ToString().Trim('-');
+            if (slug.Length > 60)
             {
-                slug = slug.Substring(0, 50);
+                var sliced = slug.Substring(0, 60);
+                var lastDash = sliced.LastIndexOf('-');
+                slug = (lastDash > 30 ? sliced.Substring(0, lastDash) : sliced).Trim('-');
             }
-            return slug;
+            return string.IsNullOrEmpty(slug) ? "article" : slug;
         }
 
         [HttpGet("sitemap.xml")]
@@ -84,7 +90,6 @@ namespace WorldNewzWebAPI.Controllers
                 ("badge-quiz", "0.8", "hourly"),
                 ("quiz-history", "0.8", "hourly"),
                 ("jobs", "0.6", "daily"),
-                ("jobs/post-job", "0.7", "daily"),
                 ("movies", "0.6", "daily"),
                 ("transportation", "0.6", "daily"),
                 ("stocks", "0.6", "hourly"),
@@ -105,14 +110,18 @@ namespace WorldNewzWebAPI.Controllers
                 ("chatbot", "0.8", "daily")
             };
 
+            var seenUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var staticLastMod = new DateTime(2026, 12, 1).ToString("yyyy-MM-dd");
             foreach (var (path, priority, freq) in pages)
             {
                 var url = string.IsNullOrEmpty(path) ? siteUrl : $"{siteUrl}/{path}";
+                if (!seenUrls.Add(url)) continue;
+                var lastMod = freq == "monthly" || freq == "yearly" ? staticLastMod : DateTime.UtcNow.ToString("yyyy-MM-dd");
                 sb.AppendLine($@"  <url>
     <loc>{System.Security.SecurityElement.Escape(url)}</loc>
     <changefreq>{freq}</changefreq>
     <priority>{priority}</priority>
-    <lastmod>{DateTime.UtcNow:yyyy-MM-dd}</lastmod>
+    <lastmod>{lastMod}</lastmod>
   </url>");
             }
 
@@ -129,6 +138,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     var slug = GenerateSlug(a.Title);
                     var url = $"{siteUrl}/article/{slug}";
+                    if (!seenUrls.Add(url)) continue;
                     var lastMod = (a.PublishedAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd");
                     sb.AppendLine($@"  <url>
     <loc>{System.Security.SecurityElement.Escape(url)}</loc>
@@ -161,7 +171,7 @@ namespace WorldNewzWebAPI.Controllers
 
             try
             {
-                // Google News sitemaps require articles published in the last 48 hours
+                // Per Google News sitemap specification, include ONLY articles published within the last 48 hours
                 var cutoff = DateTime.UtcNow.AddDays(-2);
                 var articles = await _db.NewsArticles
                     .Where(a => a.PublishedAt >= cutoff)
@@ -170,20 +180,12 @@ namespace WorldNewzWebAPI.Controllers
                     .Select(a => new { a.Title, a.PublishedAt })
                     .ToListAsync();
 
-                // Fallback: If no articles are in the DB for the last 48 hours, use the latest 15 articles for fallback testing
-                if (articles.Count == 0)
-                {
-                    articles = await _db.NewsArticles
-                        .OrderByDescending(a => a.PublishedAt)
-                        .Take(15)
-                        .Select(a => new { a.Title, a.PublishedAt })
-                        .ToListAsync();
-                }
-
+                var seenNewsUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var a in articles)
                 {
                     var slug = GenerateSlug(a.Title);
                     var url = $"{siteUrl}/article/{slug}";
+                    if (!seenNewsUrls.Add(url)) continue;
                     var pubDate = (a.PublishedAt ?? DateTime.UtcNow).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss+00:00");
                     var escapedTitle = System.Security.SecurityElement.Escape(a.Title);
                     var escapedUrl = System.Security.SecurityElement.Escape(url);
@@ -219,7 +221,11 @@ namespace WorldNewzWebAPI.Controllers
 Allow: /
 Disallow: /api/
 Disallow: /swagger/
+Disallow: /admin
 Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
 Disallow: /hubs/
 Disallow: /health
 Disallow: /search

@@ -13,7 +13,7 @@ namespace WorldNewzWebAPI.Extensions
                 context.Response.Headers["X-Content-Type-Options"] = "nosniff";
                 context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
                 context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-                context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
+                context.Response.Headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload";
                 context.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
                 context.Response.Headers["Cross-Origin-Opener-Policy"] = "unsafe-none";
                 await next();
@@ -133,8 +133,26 @@ namespace WorldNewzWebAPI.Extensions
                     
                     if (context.Request.Headers.TryGetValue("Origin", out var originValues) && originValues.Count > 0)
                     {
-                        context.Response.Headers["Access-Control-Allow-Origin"] = originValues[0];
-                        context.Response.Headers["Access-Control-Allow-Credentials"] = "true";
+                        var origin = originValues[0] ?? "";
+                        var isAllowedOrigin = false;
+                        if (Uri.TryCreate(origin, UriKind.Absolute, out var originUri))
+                        {
+                            var host = originUri.Host.ToLowerInvariant();
+                            isAllowedOrigin =
+                                host == "worldnewzs.in" ||
+                                host == "www.worldnewzs.in" ||
+                                host == "localhost" ||
+                                host == "127.0.0.1" ||
+                                host == "world-newz.vercel.app" ||
+                                (host.StartsWith("world-newz-") && host.EndsWith(".vercel.app"));
+                        }
+
+                        if (isAllowedOrigin)
+                        {
+                            context.Response.Headers["Access-Control-Allow-Origin"] = origin;
+                            context.Response.Headers["Access-Control-Allow-Credentials"] = "true";
+                            context.Response.Headers["Vary"] = "Origin";
+                        }
                     }
                     else
                     {

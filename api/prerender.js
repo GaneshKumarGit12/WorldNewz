@@ -425,10 +425,11 @@ export default async function handler(req, res) {
   let canonical = 'https://worldnewzs.in';
   let keywords = 'news, breaking news, latest headlines, WorldNewzs';
   let ogType = 'website';
+  let robotsMeta = '';
   let articleJsonLd = null;
   let richFallbackBody = '';
 
-  const activePage = page || normalizedPathPage || 'home';
+  const activePage = page || normalizedPathPage || (!id && !jobSlug && !authorSlug ? 'home' : '');
 
   const fetchArticlesWithFallback = async (endpoint, categoryFilter) => {
     const fullUrl = `https://worldnewz.onrender.com/api${endpoint}`;
@@ -1135,13 +1136,14 @@ export default async function handler(req, res) {
   }
   // Case C: Job Details
   else if (jobSlug) {
-    title = `Job Opening: ${jobSlug.replace(/-/g, ' ')} | WorldNewzs Jobs`;
-    description = `Explore job requirements, company background, and application details for ${jobSlug.replace(/-/g, ' ')} on WorldNewzs Jobs.`;
-    canonical = `https://worldnewzs.in/jobs/detail/${jobSlug}`;
+    const safeJobSlug = String(jobSlug).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 100) || 'opening';
+    title = `Job Opening: ${safeJobSlug.replace(/-/g, ' ')} | WorldNewzs Jobs`;
+    description = `Explore job requirements, company background, and application details for ${safeJobSlug.replace(/-/g, ' ')} on WorldNewzs Jobs.`;
+    canonical = `https://worldnewzs.in/jobs/detail/${safeJobSlug}`;
     
     richFallbackBody = `
       <article>
-        <h1>Job Opening: ${escapeHtml(jobSlug.replace(/-/g, ' '))}</h1>
+        <h1>Job Opening: ${escapeHtml(safeJobSlug.replace(/-/g, ' '))}</h1>
         <p style="color: #64748b;">Verified Career Opportunity | WorldNewzs Jobs Board</p>
         <p style="line-height: 1.75; color: #334155;">
           This position has been verified by the WorldNewzs employment desk. Review the qualifications, compensation guidelines, and application links below to submit your resume directly to the hiring organization.
@@ -1156,10 +1158,11 @@ export default async function handler(req, res) {
   }
   // Case D: Author Profile
   else if (authorSlug) {
-    const authorName = authorSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    const safeAuthorSlug = String(authorSlug).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) || 'editorial-desk';
+    const authorName = safeAuthorSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
     title = `${authorName} – Author Profile & Editorial Dossiers | WorldNewzs`;
     description = `Read verified reporting, investigative journalism dossiers, and editorial analysis by ${authorName} on WorldNewzs.`;
-    canonical = `https://worldnewzs.in/author/${authorSlug}`;
+    canonical = `https://worldnewzs.in/author/${safeAuthorSlug}`;
     ogType = 'profile';
 
     richFallbackBody = `
@@ -1176,15 +1179,42 @@ export default async function handler(req, res) {
       ${buildInternalLinkHub()}
     `;
   }
-  // Case E: Single Article
+  // Case E: Single Article (lookup real backend match first, then fallbackNews, never silently serve unrelated article)
   else if (id) {
-    let article = fallbackNews.find(a => a.id === id) || fallbackNews[0];
+    const safeId = String(id).replace(/[^a-zA-Z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+    const words = safeId.split('-').filter(w => w.length > 2);
+    let article = fallbackNews.find(a => a.id === safeId) || null;
+
+    if (!article && safeId) {
+      try {
+        const query = words.join(' ') || safeId.replace(/-/g, ' ');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1200);
+        const searchRes = await fetch(
+          `https://worldnewz.onrender.com/api/news/search?query=${encodeURIComponent(query)}&pageSize=8`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeoutId);
+        if (searchRes.ok) {
+          const data = await searchRes.json();
+          const list = Array.isArray(data.results) ? data.results : (Array.isArray(data.articles) ? data.articles : []);
+          const minMatches = Math.min(2, words.length);
+          article = list.find(a => {
+            const t = (a.title || a.headline || '').toLowerCase();
+            const hits = words.filter(w => t.includes(w.toLowerCase())).length;
+            return hits >= minMatches;
+          }) || null;
+        }
+      } catch (e) {
+        // timeout/network error falls through cleanly
+      }
+    }
 
     if (article) {
       title = article.headline || article.title;
       description = article.summary || article.description || '';
       imageUrl = article.urlToImage || article.imageUrl || imageUrl;
-      canonical = `https://worldnewzs.in/article/${id}`;
+      canonical = `https://worldnewzs.in/article/${safeId}`;
       ogType = 'article';
 
       articleJsonLd = {
@@ -1196,14 +1226,18 @@ export default async function handler(req, res) {
         "datePublished": article.publishedAt || new Date().toISOString(),
         "dateModified": article.publishedAt || new Date().toISOString(),
         "url": canonical,
+        "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
         "articleSection": article.category || 'News',
         "inLanguage": "en-US",
         "publisher": {
-          "@type": "Organization",
+          "@type": "NewsMediaOrganization",
           "name": "WorldNewzs",
+          "url": "https://worldnewzs.in",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://worldnewzs.in/favicon.svg"
+            "url": "https://worldnewzs.in/logo-publisher.png",
+            "width": 512,
+            "height": 512
           }
         }
       };
@@ -1222,6 +1256,20 @@ export default async function handler(req, res) {
         </article>
         ${buildInternalLinkHub()}
       `;
+    } else {
+      const readableTitle = safeId.split('-').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Article';
+      title = `${readableTitle} | WorldNewzs`;
+      description = 'Explore verified breaking news, latest updates, and analytical reporting across global categories on WorldNewzs.';
+      canonical = `https://worldnewzs.in/article/${safeId}`;
+      robotsMeta = 'noindex, follow';
+      richFallbackBody = `
+        <article>
+          <h1>${escapeHtml(readableTitle)}</h1>
+          <p style="line-height: 1.75; color: #334155;">This story may have been archived or moved. Browse our latest verified coverage across all sections below.</p>
+          <p><a href="/" style="color: #c83a15; font-weight: bold; text-decoration: none;">&larr; Return to WorldNewzs Top News</a></p>
+        </article>
+        ${buildInternalLinkHub()}
+      `;
     }
   }
 
@@ -1234,9 +1282,12 @@ export default async function handler(req, res) {
   // 1. Update Title tag (Fixed regex to match <title data-rh="true"> and all attributes)
   html = html.replace(/<title[^>]*>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 
-  // 2. Update Meta Description & Keywords
+  // 2. Update Meta Description, Keywords & optional Robots override
   html = replaceMeta(html, 'name', 'description', description);
   html = replaceMeta(html, 'name', 'keywords', keywords);
+  if (robotsMeta) {
+    html = replaceMeta(html, 'name', 'robots', robotsMeta);
+  }
 
   // 3. Update Canonical link
   const canonicalRegex = /<link\s+[^>]*rel=["']canonical["'][^>]*href=["'].*?["']/i;
@@ -1264,14 +1315,21 @@ export default async function handler(req, res) {
     html = html.replace('</head>', () => `<script type="application/ld+json">${safeJsonLd}</script>\n</head>`);
   }
 
-  // 7. Inject Rich Fallback Body into semantic-fallback-container
+  // 7. Inject Rich Fallback Body using explicit HTML markers (with legacy regex fallback)
   if (richFallbackBody) {
-    const fallbackContainerRegex = /<div id="semantic-fallback-container"[\s\S]*?<\/div>\s*<\/div>/i;
-    if (fallbackContainerRegex.test(html)) {
-      html = html.replace(
-        fallbackContainerRegex,
-        () => `<div id="semantic-fallback-container" style="padding: 24px; max-width: 900px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">\n${richFallbackBody}\n</div>\n</div>`
-      );
+    const markerRegex = /<!--\s*WN_FALLBACK_START\s*-->[\s\S]*?<!--\s*WN_FALLBACK_END\s*-->/i;
+    const replacement = () =>
+      `<!-- WN_FALLBACK_START -->\n<div id="semantic-fallback-container" style="padding: 24px; max-width: 900px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">\n${richFallbackBody}\n</div>\n<!-- WN_FALLBACK_END -->`;
+    if (markerRegex.test(html)) {
+      html = html.replace(markerRegex, replacement);
+    } else {
+      const fallbackContainerRegex = /<div id="semantic-fallback-container"[\s\S]*?<\/div>\s*<\/div>/i;
+      if (fallbackContainerRegex.test(html)) {
+        html = html.replace(
+          fallbackContainerRegex,
+          () => `<div id="semantic-fallback-container" style="padding: 24px; max-width: 900px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">\n${richFallbackBody}\n</div>\n</div>`
+        );
+      }
     }
   }
 

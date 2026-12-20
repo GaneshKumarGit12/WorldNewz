@@ -201,6 +201,7 @@ export const Header: React.FC<HeaderProps> = ({
                 id="header-admin-btn-desktop"
                 component={Link}
                 to="/admin"
+                rel="nofollow"
                 size="small"
                 aria-label="Admin Dashboard"
                 sx={{ color: location.pathname === "/admin" ? "var(--color-brand-accent)" : "var(--color-ink-secondary)" }}
@@ -214,6 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
                 id="header-facebook-btn"
                 component={Link}
                 to="/facebook-settings"
+                rel="nofollow"
                 size="small"
                 aria-label="Facebook Settings"
                 sx={{ color: location.pathname === "/facebook-settings" ? "var(--color-brand-accent)" : "var(--color-ink-secondary)" }}

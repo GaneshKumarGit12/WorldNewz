@@ -38,7 +38,6 @@ export default defineConfig({
         '/movies',
         '/transportation',
         '/jobs',
-        '/jobs/post-job',
         '/trending-videos',
         '/play-games',
         '/games/dvcubie2026',
@@ -64,31 +63,36 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('scheduler')) {
+            const normalized = id.replace(/\\/g, '/');
+            if (
+              normalized.includes('/node_modules/react/') ||
+              normalized.includes('/node_modules/react-dom/') ||
+              normalized.includes('/node_modules/scheduler/')
+            ) {
               return 'vendor-react';
             }
-            if (id.includes('@mui/icons-material')) {
+            if (normalized.includes('/node_modules/@mui/icons-material/')) {
               return 'vendor-mui-icons';
             }
-            if (id.includes('@mui/material') || id.includes('@mui/system')) {
+            if (normalized.includes('/node_modules/@mui/material/') || normalized.includes('/node_modules/@mui/system/')) {
               return 'vendor-mui';
             }
-            if (id.includes('@mui/x-data-grid')) {
+            if (normalized.includes('/node_modules/@mui/x-data-grid/')) {
               return 'vendor-mui-datagrid';
             }
-            if (id.includes('@emotion')) {
+            if (normalized.includes('/node_modules/@emotion/')) {
               return 'vendor-emotion';
             }
-            if (id.includes('axios')) {
+            if (normalized.includes('/node_modules/axios/')) {
               return 'vendor-axios';
             }
-            if (id.includes('phaser')) {
+            if (normalized.includes('/node_modules/phaser/')) {
               return 'vendor-phaser';
             }
-            if (id.includes('@microsoft/signalr')) {
+            if (normalized.includes('/node_modules/@microsoft/signalr/')) {
               return 'vendor-signalr';
             }
-            if (id.includes('slick-carousel') || id.includes('react-slick')) {
+            if (normalized.includes('/node_modules/slick-carousel/') || normalized.includes('/node_modules/react-slick/')) {
               return 'vendor-slick';
             }
             return 'vendor-others';

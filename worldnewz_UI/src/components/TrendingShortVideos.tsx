@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useToast } from "../context/ToastContext";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Avatar from "@mui/material/Avatar";
@@ -35,6 +36,7 @@ interface LocalComment {
 }
 
 export const TrendingShortVideos: React.FC = () => {
+  const { showToast } = useToast();
   const [videos, setVideos] = useState<ShortVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeVideo, setActiveVideo] = useState<ShortVideo | null>(null);
@@ -435,8 +437,11 @@ export const TrendingShortVideos: React.FC = () => {
                   size="small"
                   onClick={(e) => {
                     e.stopPropagation();
-                    navigator.clipboard.writeText(video.videoUrl);
-                    alert("Video link copied to clipboard!");
+                    navigator.clipboard.writeText(video.videoUrl).then(() => {
+                      showToast("Video link copied to clipboard!", "success");
+                    }).catch(() => {
+                      showToast("Could not copy video link.", "error");
+                    });
                   }}
                   sx={{
                     bgcolor: "rgba(0,0,0,0.6)",

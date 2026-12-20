@@ -51,7 +51,6 @@ export default async function handler(req, res) {
   <url><loc>https://worldnewzs.in/movies</loc><changefreq>daily</changefreq><priority>0.8</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/transportation</loc><changefreq>daily</changefreq><priority>0.8</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/jobs</loc><changefreq>daily</changefreq><priority>0.8</priority><lastmod>${today}</lastmod></url>
-  <url><loc>https://worldnewzs.in/jobs/post-job</loc><changefreq>daily</changefreq><priority>0.7</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/trending-videos</loc><changefreq>daily</changefreq><priority>0.8</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/play-games</loc><changefreq>daily</changefreq><priority>0.8</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/games/dvcubie2026</loc><changefreq>daily</changefreq><priority>0.7</priority><lastmod>${today}</lastmod></url>

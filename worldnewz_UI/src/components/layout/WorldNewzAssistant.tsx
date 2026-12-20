@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useToast } from "../../context/ToastContext";
 import { useLocation } from "react-router-dom";
 import {
   Box,
@@ -213,6 +214,7 @@ const EXCLUDED_PATHS = [
 ];
 
 export const WorldNewzAssistant: React.FC = () => {
+  const { showToast } = useToast();
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery("(max-width:599px)");
@@ -435,7 +437,7 @@ export const WorldNewzAssistant: React.FC = () => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice input is not supported in this browser. Please use Chrome or Edge.");
+      showToast("Voice input is not supported in this browser. Please use Chrome or Edge.", "warning");
       return;
     }
 
@@ -456,7 +458,7 @@ export const WorldNewzAssistant: React.FC = () => {
   // Text-To-Speech reader
   const handleReadAloud = (text: string) => {
     if (!("speechSynthesis" in window)) {
-      alert("Speech synthesis is not supported in this browser.");
+      showToast("Speech synthesis is not supported in this browser.", "warning");
       return;
     }
     window.speechSynthesis.cancel();

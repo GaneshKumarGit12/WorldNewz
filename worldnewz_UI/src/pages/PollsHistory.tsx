@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useToast } from "../context/ToastContext";
 import { Link } from "react-router-dom";
 import Container from "@mui/material/Container";
 import Typography from "@mui/material/Typography";
@@ -36,6 +37,7 @@ import { JSONLDBreadcrumb } from "../seo/JSONLDSchemas";
 import { useKeywords } from "../seo/useKeywords";
 
 const PollsHistory: React.FC = () => {
+  const { showToast } = useToast();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -150,7 +152,7 @@ const PollsHistory: React.FC = () => {
       setDeleteId(null);
     } catch (err: any) {
       console.error("Failed to delete poll submission:", err);
-      alert(err.message || "Failed to delete submission.");
+      showToast(err.message || "Failed to delete submission.", "error");
     } finally {
       setDeleting(false);
     }

@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams, Outlet } from "react-router-
 import { Box, Snackbar, Alert } from "@mui/material";
 
 import { useColorMode } from "./context/ThemeContext";
+import { useToast } from "./context/ToastContext";
 import { useBookmarks } from "./hooks/useBookmarks";
 import { useComments } from "./hooks/useComments";
 
@@ -38,6 +39,7 @@ const App: React.FC = () => {
   }
   const [showBackToTop, setShowBackToTop] = useState(false);
   const { mode, toggleMode } = useColorMode();
+  const { showToast } = useToast();
   const { bookmarks } = useBookmarks();
   const { getAllComments } = useComments();
 
@@ -111,7 +113,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const onScroll = () => setShowBackToTop(window.scrollY > 400);
-    window.addEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
@@ -173,7 +175,7 @@ const App: React.FC = () => {
   const handleVoiceSearch = useCallback(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) { window.alert("Voice search not supported in this browser."); return; }
+    if (!SpeechRecognition) { showToast("Voice search is not supported in this browser.", "warning"); return; }
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
     recognition.interimResults = false;
@@ -184,7 +186,7 @@ const App: React.FC = () => {
     };
     recognition.onerror = () => console.warn("Voice search failed");
     recognition.start();
-  }, [performSearch]);
+  }, [performSearch, showToast]);
 
   const handleCopilotSearch = useCallback(() => {
     performSearch(searchTerm || "latest news");
@@ -224,16 +226,7 @@ const App: React.FC = () => {
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh", bgcolor: "background.default" }}>
       <a
         href="#main-content"
-        style={{
-          position: "absolute",
-          left: "-9999px",
-          top: "0",
-          background: "#0f172a",
-          color: "white",
-          padding: "8px 12px",
-          zIndex: 99999,
-          borderRadius: "0 0 8px 0"
-        }}
+        className="skip-to-content"
       >
         Skip to content
       </a>

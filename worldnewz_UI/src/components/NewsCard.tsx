@@ -21,6 +21,8 @@ import type { Article } from "../types";
 import { optimizeImageUrl, getCategoryFallbackImage } from "../utils/imageOptimizer";
 import { getCategoryConfig } from "../utils/categoryConfig";
 import { formatTimeAgoLong } from "../utils/formatTime";
+import { slugify } from "../utils/slugify";
+import { useToast } from "../context/ToastContext";
 
 interface NewsCardProps {
   article: Article;
@@ -57,6 +59,7 @@ const NewsCard: React.FC<NewsCardProps> = ({
   cardIndex = 0,
 }) => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [commentDialogOpen, setCommentDialogOpen] = useState(false);
   const [shareAnchorEl, setShareAnchorEl] = useState<null | HTMLElement>(null);
   const shareOpen = Boolean(shareAnchorEl);
@@ -90,10 +93,11 @@ const NewsCard: React.FC<NewsCardProps> = ({
     userDisliked: false,
   };
 
+  const articleSlug = React.useMemo(() => slugify(article.title, 60), [article.title]);
+
   const handleCardClick = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    const titleSlug = article.title?.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase().substring(0, 50) || "article";
-    navigate(`/article/${titleSlug}`, { state: { article } });
+    navigate(`/article/${articleSlug}`, { state: { article } });
   };
 
   const handleBookmarkClick = (e: React.MouseEvent) => {
@@ -153,9 +157,10 @@ const NewsCard: React.FC<NewsCardProps> = ({
     
     if (platform === "copy") {
       navigator.clipboard.writeText(url).then(() => {
-        alert("Article link copied to clipboard!");
+        showToast("Article link copied to clipboard!", "success");
       }).catch(err => {
         console.error("Failed to copy link:", err);
+        showToast("Could not copy link. Please copy it from the address bar.", "error");
       });
       return;
     }
@@ -198,8 +203,8 @@ const NewsCard: React.FC<NewsCardProps> = ({
           boxShadow: (theme) => theme.palette.mode === "light" ? "0 2px 6px rgba(0,0,0,0.05)" : "none",
           borderRadius: 2,
           overflow: "hidden",
-          contentVisibility: "auto",
-          containIntrinsicSize: "auto 400px",
+          contentVisibility: cardIndex >= 4 ? "auto" : "visible",
+          containIntrinsicSize: cardIndex >= 4 ? "auto 400px" : "none",
           transition: "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease",
           cursor: "pointer",
           "&:hover": {
@@ -283,7 +288,13 @@ const NewsCard: React.FC<NewsCardProps> = ({
             <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1 }}>
               <Typography 
                 variant="subtitle2" 
-                component="h3"
+                component={RouterLink}
+                to={`/article/${articleSlug}`}
+                state={{ article }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                }}
                 color="text.primary"
                 sx={{ 
                   fontFamily: "var(--serif, 'Source Serif 4', Georgia, serif)",
@@ -295,7 +306,9 @@ const NewsCard: React.FC<NewsCardProps> = ({
                   overflow: "hidden", 
                   lineHeight: 1.3,
                   letterSpacing: "-0.01em",
-                  mb: 0.5
+                  mb: 0.5,
+                  textDecoration: "none",
+                  "&:hover": { color: categoryConfig.color }
                 }}
               >
                 {article.headline || article.title}

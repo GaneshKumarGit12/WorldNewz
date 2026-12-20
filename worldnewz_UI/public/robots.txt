@@ -2,7 +2,11 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /swagger/
+Disallow: /admin
 Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
 Disallow: /hubs/
 Disallow: /health
 Disallow: /search

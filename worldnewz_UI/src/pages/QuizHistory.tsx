@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useToast } from "../context/ToastContext";
 import { Link } from "react-router-dom";
 import { useTheme } from "@mui/material/styles";
 import Container from "@mui/material/Container";
@@ -39,6 +40,7 @@ import { JSONLDBreadcrumb } from "../seo/JSONLDSchemas";
 import { useKeywords } from "../seo/useKeywords";
 
 const QuizHistory: React.FC = () => {
+  const { showToast } = useToast();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
@@ -153,7 +155,7 @@ const QuizHistory: React.FC = () => {
       setDeleteId(null);
     } catch (err: any) {
       console.error("Failed to delete quiz submission:", err);
-      alert(err.message || "Failed to delete submission.");
+      showToast(err.message || "Failed to delete submission.", "error");
     } finally {
       setDeleting(false);
     }

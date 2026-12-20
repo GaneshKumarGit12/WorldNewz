@@ -94,65 +94,64 @@ const Footer: React.FC = () => {
 
   useEffect(() => {
     let resizeTimeout: any = null;
+    let observer: IntersectionObserver | null = null;
+    let loadedScript: HTMLScriptElement | null = null;
+    let scriptLoadHandler: (() => void) | null = null;
+    let initialized = false;
 
     const renderGoogleButton = () => {
       const googleObj = (window as any).google;
       const btnContainer = document.getElementById("google-subscribe-btn");
-      if (btnContainer) {
-        const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-        if (isLocalhost) {
-          btnContainer.innerHTML = `
-            <button type="button" id="local-gsi-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:380px;height:40px;border-radius:20px;border:none;background:#1a73e8;color:#ffffff;font-weight:600;font-size:13.5px;cursor:pointer;font-family:var(--sans, sans-serif);box-shadow:0 2px 6px rgba(26,115,232,0.3);transition:background 0.2s;">
-              <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="#ffffff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#ffffff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#ffffff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#ffffff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-              <span>Subscribe with Google</span>
-            </button>
-          `;
-          const btnElement = document.getElementById("local-gsi-btn");
-          if (btnElement) {
-            btnElement.onclick = () => {
-              handleGoogleCredentialResponse({
-                credential: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRldkB3b3JsZG5ld3pzLmluIiwibmFtZSI6IkxvY2FsIERldiBSZWFkZXIifQ.signature"
-              });
-            };
-          }
-          return;
-        }
+      if (!btnContainer) return;
 
-        if (googleObj) {
-          // Clear previous button content to avoid duplication
-          btnContainer.innerHTML = "";
-          
-          // Measure parent container width
-          const containerWidth = btnContainer.getBoundingClientRect().width || 380;
-          // Clamp width: minimum 196px, maximum 380px (original style)
-          const buttonWidth = Math.max(196, Math.min(380, Math.floor(containerWidth)));
-
-          // Initialize Google Sign-In only once globally with ux_mode popup to prevent CSP frame-ancestors warnings
-          if (!(window as any).__google_gsi_initialized) {
-            googleObj.accounts.id.initialize({
-              client_id: "39502935670-j17fuc8sb87tv7ds2efs97crcdu1vrbm.apps.googleusercontent.com",
-              ux_mode: "popup",
-              auto_select: false,
-              itp_support: true,
-              use_fedcm_for_prompt: true,
-              callback: (res: any) => credentialCallbackRef.current(res),
+      const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if (import.meta.env.DEV && isLocalhost) {
+        btnContainer.innerHTML = `
+          <button type="button" id="local-gsi-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:380px;height:40px;border-radius:20px;border:none;background:#1a73e8;color:#ffffff;font-weight:600;font-size:13.5px;cursor:pointer;font-family:var(--sans, sans-serif);box-shadow:0 2px 6px rgba(26,115,232,0.3);transition:background 0.2s;">
+            <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="#ffffff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#ffffff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#ffffff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#ffffff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+            <span>Subscribe with Google</span>
+          </button>
+        `;
+        const btnElement = document.getElementById("local-gsi-btn");
+        if (btnElement) {
+          btnElement.onclick = () => {
+            credentialCallbackRef.current({
+              credential: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRldkB3b3JsZG5ld3pzLmluIiwibmFtZSI6IkxvY2FsIERldiBSZWFkZXIifQ.signature"
             });
-            try {
-              googleObj.accounts.id.cancel(); // Cancel automatic iframe prompt
-            } catch (e) {
-              // Ignore cancel errors if prompt not active
-            }
-            (window as any).__google_gsi_initialized = true;
-          }
-
-          googleObj.accounts.id.renderButton(btnContainer, {
-            theme: "filled_blue",
-            size: "medium",
-            text: "signup_with",
-            shape: "pill",
-            width: buttonWidth
-          });
+          };
         }
+        return;
+      }
+
+      if (googleObj) {
+        btnContainer.innerHTML = "";
+        const containerWidth = btnContainer.getBoundingClientRect().width || 380;
+        const buttonWidth = Math.max(196, Math.min(380, Math.floor(containerWidth)));
+
+        if (!(window as any).__google_gsi_initialized) {
+          googleObj.accounts.id.initialize({
+            client_id: "39502935670-j17fuc8sb87tv7ds2efs97crcdu1vrbm.apps.googleusercontent.com",
+            ux_mode: "popup",
+            auto_select: false,
+            itp_support: true,
+            use_fedcm_for_prompt: true,
+            callback: (res: any) => credentialCallbackRef.current(res),
+          });
+          try {
+            googleObj.accounts.id.cancel();
+          } catch {
+            // Ignore cancel errors if prompt not active
+          }
+          (window as any).__google_gsi_initialized = true;
+        }
+
+        googleObj.accounts.id.renderButton(btnContainer, {
+          theme: "filled_blue",
+          size: "medium",
+          text: "signup_with",
+          shape: "pill",
+          width: buttonWidth
+        });
       }
     };
 
@@ -163,38 +162,57 @@ const Footer: React.FC = () => {
       }, 250);
     };
 
-    const googleObj = (window as any).google;
-    if (googleObj) {
-      renderGoogleButton();
-      window.addEventListener("resize", handleResize);
-    } else {
-      let script = document.getElementById("google-gsi-client") as HTMLScriptElement;
-      if (!script) {
-        script = document.createElement("script");
-        script.id = "google-gsi-client";
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        document.body.appendChild(script);
+    const startGsiLoad = () => {
+      if (initialized) return;
+      initialized = true;
+      const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      if ((import.meta.env.DEV && isLocalhost) || (window as any).google) {
+        renderGoogleButton();
+        window.addEventListener("resize", handleResize);
+        return;
       }
 
-      const handleScriptLoad = () => {
+      loadedScript = document.getElementById("google-gsi-client") as HTMLScriptElement | null;
+      if (!loadedScript) {
+        loadedScript = document.createElement("script");
+        loadedScript.id = "google-gsi-client";
+        loadedScript.src = "https://accounts.google.com/gsi/client";
+        loadedScript.async = true;
+        loadedScript.defer = true;
+        document.body.appendChild(loadedScript);
+      }
+
+      scriptLoadHandler = () => {
         renderGoogleButton();
         window.addEventListener("resize", handleResize);
       };
+      loadedScript.addEventListener("load", scriptLoadHandler);
+    };
 
-      script.addEventListener("load", handleScriptLoad);
-
-      return () => {
-        window.removeEventListener("resize", handleResize);
-        clearTimeout(resizeTimeout);
-        script.removeEventListener("load", handleScriptLoad);
-      };
+    // Defer Google Sign-In script until footer approaches viewport (improves initial TBT/INP)
+    const target = document.getElementById("google-subscribe-btn");
+    if (target && "IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            startGsiLoad();
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: "300px" }
+      );
+      observer.observe(target);
+    } else {
+      startGsiLoad();
     }
 
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", handleResize);
       clearTimeout(resizeTimeout);
+      if (loadedScript && scriptLoadHandler) {
+        loadedScript.removeEventListener("load", scriptLoadHandler);
+      }
     };
   }, []);
   return (

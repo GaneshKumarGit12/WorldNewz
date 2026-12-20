@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
@@ -30,7 +30,6 @@ import LaunchIcon from "@mui/icons-material/Launch";
 import InfoIcon from "@mui/icons-material/Info";
 import CloseIcon from "@mui/icons-material/Close";
 import GamepadIcon from "@mui/icons-material/Gamepad";
-import { Helmet } from "react-helmet-async";
 import { CategoryEditorial } from "../components/CategoryEditorial";
 
 import {
@@ -39,7 +38,7 @@ import {
 } from "../api/apiClient";
 import type { FreeToGameItem, FreeToGameDetails } from "../api/apiClient";
 import { SEOMeta } from "../seo/SEOMeta";
-import { JSONLDBreadcrumb } from "../seo/JSONLDSchemas";
+import { JSONLDBreadcrumb, useJsonLdScript } from "../seo/JSONLDSchemas";
 import { useKeywords } from "../seo/useKeywords";
 
 const GENRES = [
@@ -156,6 +155,36 @@ const Gaming: React.FC = () => {
       game.short_description.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const gamesSchema = useMemo(() => ({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Free-To-Play & MMO Games Directory | WorldNewzs",
+    "description": "Browse a comprehensive database of 400+ free-to-play games and MMOs, detailing system requirements, reviews, and official download links.",
+    "url": "https://worldnewzs.in/gaming",
+    "mainEntity": {
+      "@type": "ItemList",
+      "numberOfItems": filteredGames.length,
+      "itemListElement": filteredGames.slice(0, 15).map((game, index) => ({
+        "@type": "ListItem",
+        "position": index + 1,
+        "item": {
+          "@type": "Game",
+          "name": game.title,
+          "description": game.short_description,
+          "genre": game.genre,
+          "image": game.thumbnail,
+          "url": game.game_url,
+          "publisher": {
+            "@type": "Organization",
+            "name": game.publisher
+          }
+        }
+      }))
+    }
+  }), [filteredGames]);
+
+  useJsonLdScript("gaming-directory", gamesSchema);
+
   return (
     <>
       <SEOMeta
@@ -172,38 +201,7 @@ const Gaming: React.FC = () => {
         ]}
       />
 
-      {/* Structured data list of games for Google Search crawlability */}
-      <Helmet>
-        <script type="application/ld+json">
-          {JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "CollectionPage",
-            "name": "Free-To-Play & MMO Games Directory | WorldNewzs",
-            "description": "Browse a comprehensive database of 400+ free-to-play games and MMOs, detailing system requirements, reviews, and official download links.",
-            "url": "https://worldnewzs.in/gaming",
-            "mainEntity": {
-              "@type": "ItemList",
-              "numberOfItems": filteredGames.length,
-              "itemListElement": filteredGames.slice(0, 15).map((game, index) => ({
-                "@type": "ListItem",
-                "position": index + 1,
-                "item": {
-                  "@type": "Game",
-                  "name": game.title,
-                  "description": game.short_description,
-                  "genre": game.genre,
-                  "image": game.thumbnail,
-                  "url": game.game_url,
-                  "publisher": {
-                    "@type": "Organization",
-                    "name": game.publisher
-                  }
-                }
-              }))
-            }
-          })}
-        </script>
-      </Helmet>
+      {/* Structured data list of games injected via useJsonLdScript above */}
 
       <Box
         sx={{
