@@ -1735,17 +1735,18 @@ export default async function handler(req, res) {
   // Case E: Single Article (lookup real backend match first, then fallbackNews, never silently serve unrelated article)
   else if (id) {
     const safeId = String(id).replace(/[^a-zA-Z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
-    const words = safeId.split('-').filter(w => w.length > 2);
-    let article = fallbackNews.find(a => a.id === safeId) || null;
+    const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'has', 'have', 'its', 'are', 'was', 'were', 'but', 'not', 'how', 'why', 'what', 'who', 'all', 'new', 'can', 'will', 'over', 'after', 'more', 'than', 'you', 'your', 'our', 'about', 'out', 'now']);
+    const words = safeId.toLowerCase().split('-').filter(w => w.length > 2 && !stopWords.has(w));
+    let article = fallbackNews.find(a => a.id === safeId || toArticleSlug(a.title || a.headline) === safeId) || null;
     let backendRespondedOk = false;
 
     if (!article && safeId) {
       try {
-        const query = words.join(' ') || safeId.replace(/-/g, ' ');
+        const query = words.slice(0, 8).join(' ') || safeId.replace(/-/g, ' ');
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
         const searchRes = await fetch(
-          `https://worldnewz.onrender.com/api/news/search?query=${encodeURIComponent(query)}&pageSize=8`,
+          `https://worldnewz.onrender.com/api/news/search?query=${encodeURIComponent(query)}&pageSize=10`,
           { signal: controller.signal }
         );
         clearTimeout(timeoutId);
@@ -1753,12 +1754,25 @@ export default async function handler(req, res) {
           backendRespondedOk = true;
           const data = await searchRes.json();
           const list = Array.isArray(data.results) ? data.results : (Array.isArray(data.articles) ? data.articles : []);
-          const minMatches = Math.min(2, words.length);
-          article = list.find(a => {
-            const t = (a.title || a.headline || '').toLowerCase();
-            const hits = words.filter(w => t.includes(w.toLowerCase())).length;
-            return hits >= minMatches;
-          }) || null;
+          const exactMatch = list.find(a => toArticleSlug(a.title || a.headline || '') === safeId);
+          if (exactMatch) {
+            article = exactMatch;
+          } else if (words.length > 0) {
+            const minRequired = Math.max(Math.min(3, words.length), Math.ceil(words.length * 0.6));
+            let best = null;
+            let bestHits = 0;
+            for (const a of list) {
+              const titleTokens = new Set(
+                String(a.title || a.headline || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+              );
+              const hits = words.filter(w => titleTokens.has(w)).length;
+              if (hits >= minRequired && hits > bestHits) {
+                best = a;
+                bestHits = hits;
+              }
+            }
+            article = best;
+          }
         }
       } catch (e) {
         // timeout/network error falls through cleanly
