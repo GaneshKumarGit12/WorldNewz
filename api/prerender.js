@@ -325,6 +325,292 @@ const PAGE_METADATA = {
     canonical: 'https://worldnewzs.in/quiz-history',
     ogImage: 'https://worldnewzs.in/og-image.png',
     ogType: 'website'
+  },
+  'search': {
+    title: 'Search News – WorldNewzs Archives',
+    description: 'Search breaking news, category briefings, and verified headlines across WorldNewzs.',
+    keywords: 'search news, WorldNewzs search, news lookup',
+    canonical: 'https://worldnewzs.in/search',
+    ogImage: 'https://worldnewzs.in/og-image.png',
+    ogType: 'website',
+    noIndex: true
+  },
+  'gsearch': {
+    title: 'Web & News Search – WorldNewzs',
+    description: 'Explore news and web results powered by WorldNewzs search.',
+    keywords: 'web search, news search, WorldNewzs',
+    canonical: 'https://worldnewzs.in/gsearch',
+    ogImage: 'https://worldnewzs.in/og-image.png',
+    ogType: 'website',
+    noIndex: true
+  },
+  'bookmarks': {
+    title: 'Saved Bookmarks – WorldNewzs',
+    description: 'Access your saved WorldNewzs articles and bookmarked briefings.',
+    keywords: 'bookmarks, saved articles, WorldNewzs',
+    canonical: 'https://worldnewzs.in/bookmarks',
+    ogImage: 'https://worldnewzs.in/og-image.png',
+    ogType: 'website',
+    noIndex: true
+  },
+  'comments': {
+    title: 'Comment History – WorldNewzs',
+    description: 'Review your community comments and reading discussions on WorldNewzs.',
+    keywords: 'comments, community discussions, WorldNewzs',
+    canonical: 'https://worldnewzs.in/comments',
+    ogImage: 'https://worldnewzs.in/og-image.png',
+    ogType: 'website',
+    noIndex: true
+  }
+};
+
+const CATEGORY_EDITORIAL = {
+  technology: {
+    heading: 'Technology, Artificial Intelligence & Silicon Coverage',
+    intro: [
+      'WorldNewzs Technology tracks rapid developments across artificial intelligence, semiconductor engineering, cloud infrastructure, consumer devices, and enterprise cybersecurity. Our technology desk synthesizes hardware benchmarks, software releases, open-source breakthroughs, and regulatory debates affecting builders and everyday users.',
+      'From foundational model research and edge-computing chips to smartphone launches, data privacy laws, and startup product cycles, every briefing focuses on practical technical impact and verifiable primary disclosures.'
+    ],
+    topics: ['Artificial Intelligence & LLMs', 'Semiconductors & Edge Hardware', 'Cybersecurity & Data Privacy', 'Consumer Gadgets & Smartphones', 'Cloud Infrastructure & Developer Tools'],
+    faqs: [
+      { q: 'What technology topics does WorldNewzs cover?', a: 'We cover artificial intelligence, chips and hardware, cybersecurity advisories, mobile and PC releases, cloud software, and technology policy.' },
+      { q: 'How are AI and software announcements verified?', a: 'Briefings cross-reference official engineering notes, developer documentation, benchmark reports, and established technology publications.' },
+      { q: 'Where can I follow market impacts of major tech firms?', a: 'Pair our Technology feed with our Business and Stock Market Live dashboards for earnings reactions and equity movements.' }
+    ]
+  },
+  business: {
+    heading: 'Global Business, Markets & Corporate Strategy',
+    intro: [
+      'WorldNewzs Business delivers structured reporting on corporate earnings, mergers and acquisitions, venture capital funding, supply chain shifts, and global macroeconomic policy. We distill complex quarterly filings and central bank statements into concise briefings for founders, operators, and investors.',
+      'Coverage spans listed technology conglomerates, energy utilities, retail giants, manufacturing hubs, and emerging-market growth sectors, highlighting how interest rates, tariffs, and labor trends reshape competitive landscapes.'
+    ],
+    topics: ['Corporate Earnings & Guidance', 'Mergers, Acquisitions & IPOs', 'Venture Capital & Startups', 'Central Banks & Trade Policy', 'Supply Chains & Industrial Trends'],
+    faqs: [
+      { q: 'Does WorldNewzs Business cover both US and Indian markets?', a: 'Yes, we track major US and global corporate developments alongside Indian equity benchmarks, FDI flows, and policy announcements.' },
+      { q: 'How can I monitor live stock prices alongside business news?', a: 'Visit our Stock Market Live dashboard at /stocks for index snapshots across NYSE, NSE, and BSE.' },
+      { q: 'Are business briefings financial advice?', a: 'No. All business and market coverage on WorldNewzs is strictly informational and editorial; consult a licensed advisor before making investment decisions.' }
+    ]
+  },
+  politics: {
+    heading: 'Politics, Governance & International Diplomacy',
+    intro: [
+      'WorldNewzs Politics provides balanced, non-partisan coverage of legislative debates, executive policy shifts, judicial rulings, elections, and multilateral diplomacy. Our desk separates verified policy text from campaign rhetoric to give readers clear factual timelines.',
+      'We monitor domestic governance reforms, fiscal appropriations, trade agreements, security alliances, and regional flashpoints with attributed references to primary public records and established international wires.'
+    ],
+    topics: ['Elections & Campaign Updates', 'Legislation & Public Policy', 'International Diplomacy & Treaties', 'Judicial & Constitutional News', 'Defense & Geopolitical Security'],
+    faqs: [
+      { q: 'How does WorldNewzs maintain political neutrality?', a: 'We summarize verified public actions, legislative text, and attributed statements from multiple perspectives without endorsing partisan positions.' },
+      { q: 'Where can readers share viewpoints on major policy questions?', a: 'Participate anonymously in our non-partisan Community Opinion Polls at /polls to see live reader sentiment.' },
+      { q: 'What global regions receive regular coverage?', a: 'Our politics feed tracks developments across North America, Europe, India and South Asia, the Middle East, and the Indo-Pacific.' }
+    ]
+  },
+  education: {
+    heading: 'Education Policy, Higher Learning & Career Readiness',
+    intro: [
+      'WorldNewzs Education tracks university research, school curriculum reforms, competitive examination schedules, scholarship opportunities, and the rise of AI-assisted learning tools. We highlight shifts affecting students, educators, parents, and institutions globally.',
+      'From STEM workforce initiatives and accreditation policy changes to online credentialing, vocational training, and campus innovation, our reporting connects academic trends directly to career outcomes.'
+    ],
+    topics: ['Universities & Global Rankings', 'Scholarships & Exam Updates', 'EdTech & AI in Classrooms', 'Curriculum & Education Policy', 'Skill Development & Career Pathways'],
+    faqs: [
+      { q: 'Who is the WorldNewzs Education section designed for?', a: 'It serves students, parents, teachers, researchers, and working professionals tracking academic policy, exams, and lifelong learning trends.' },
+      { q: 'Does WorldNewzs cover remote career opportunities too?', a: 'Yes, explore verified technical, design, and analyst roles on our Jobs Board at /jobs.' },
+      { q: 'Can students test their general knowledge daily?', a: 'Yes, try our free Daily Trivia Badge Quiz at /badge-quiz covering current events, science, history, and global affairs.' }
+    ]
+  },
+  food: {
+    heading: 'Food Culture, Culinary Guides, Nutrition & Dining News',
+    intro: [
+      'WorldNewzs Food explores culinary trends, evidence-based nutrition research, restaurant industry developments, home cooking techniques, and global agricultural supply news. We connect everyday dining choices with food science, sustainability, and regional culinary heritage.',
+      'Readers can discover practical meal preparation tips, seasonal ingredient guides, kitchen equipment comparisons, and objective commentary on food labeling, safety recalls, and shifting consumer tastes.'
+    ],
+    topics: ['Culinary Trends & Restaurant News', 'Nutrition & Dietary Science', 'Home Cooking & Recipes', 'Food Safety & Sustainability', 'Global Ingredients & Hospitality'],
+    faqs: [
+      { q: 'Does WorldNewzs publish both food news and recipe guidance?', a: 'Yes, we combine hospitality and food-supply news with practical cooking techniques, seasonal guides, and dietary science briefings.' },
+      { q: 'How are nutrition claims evaluated?', a: 'Health and dietary stories reference peer-reviewed research, public health guidance, and accredited nutrition sources whenever available.' },
+      { q: 'Where can I find kitchen appliance and cookware deals?', a: 'Browse curated Home & Kitchen discounts in our Deals Hub at /amazon-products.' }
+    ]
+  },
+  travel: {
+    heading: 'Travel Guides, Aviation Updates & Destination Advisories',
+    intro: [
+      'WorldNewzs Travel covers international aviation updates, visa and entry requirement changes, destination guides, hospitality trends, and sustainable tourism initiatives. Our briefings help leisure and business travelers plan safer, smarter, and more cost-effective journeys.',
+      'From regional rail expansions and airport infrastructure upgrades to budget itineraries, seasonal weather considerations, and cultural etiquette tips, every guide prioritizes practical, up-to-date travel logistics.'
+    ],
+    topics: ['Airlines & Airport Advisories', 'Visa & Entry Regulations', 'Destination Guides & Itineraries', 'Sustainable & Eco-Friendly Travel', 'Hospitality & Transit Infrastructure'],
+    faqs: [
+      { q: 'What practical details are included in WorldNewzs Travel coverage?', a: 'We cover airline routes, transit disruptions, visa rules, seasonal destination highlights, and safety advisories.' },
+      { q: 'Can I check weather conditions before planning a trip?', a: 'Yes, use our Weather Forecast tool at /weather alongside route guides at /transportation.' },
+      { q: 'How does WorldNewzs promote responsible tourism?', a: 'We spotlight low-impact destinations, public transit options, and community-owned hospitality operators.' }
+    ]
+  },
+  gaming: {
+    heading: 'Gaming News, Esports Tournaments & Interactive Arcade',
+    intro: [
+      'WorldNewzs Gaming reports on PC, console, and mobile game launches, studio acquisitions, patch notes, hardware performance, and international esports championships. Our coverage tracks both blockbuster releases and standout independent titles.',
+      'Beyond industry news, readers can launch free browser-based arcade games directly on WorldNewzs, including Chess, Retro Mario, Hit Goal, and DVCubie2026 Snake Arena.'
+    ],
+    topics: ['PC & Console Game Releases', 'Esports & Championship Results', 'Gaming Hardware & GPUs', 'Indie Developers & Patch Guides', 'Free Browser Arcade Games'],
+    faqs: [
+      { q: 'Can I play free games directly on WorldNewzs?', a: 'Yes, visit /play-games to play browser games like Chess, Retro Mario, Hit Goal, and DVCubie2026 with zero downloads.' },
+      { q: 'Which gaming platforms are covered?', a: 'We cover PlayStation, Xbox, Nintendo, PC/Steam, mobile gaming, cloud gaming services, and esports leagues.' },
+      { q: 'Does Gaming coverage include hardware benchmarks?', a: 'Yes, we report on GPU launches, handheld consoles, display tech, and performance updates relevant to players.' }
+    ]
+  },
+  trending: {
+    heading: 'Trending Stories, Viral Moments & Real-Time Culture',
+    intro: [
+      'WorldNewzs Trending tracks the most discussed stories across technology, entertainment, sports, politics, and online culture in real time. Rather than amplifying unverified rumors, our desk surfaces why a topic is gaining momentum and separates confirmed facts from social media speculation.',
+      'Check back throughout the day for concise snapshots of viral announcements, cultural milestones, breaking debates, and standout short-form video highlights.'
+    ],
+    topics: ['Breaking Viral Headlines', 'Pop Culture & Social Discourse', 'Tech & Creator Announcements', 'Sports Highlights & Reactions', 'Fact-Checked Rumor Clarifications'],
+    faqs: [
+      { q: 'How are stories selected for the Trending section?', a: 'Selection reflects cross-platform public interest, wire velocity, and verified editorial relevance rather than clickbait alone.' },
+      { q: 'Where can I watch short-form trending news clips?', a: 'Explore curated video highlights and explainers on our Trending Videos page at /trending-videos.' },
+      { q: 'How does WorldNewzs filter misinformation in viral topics?', a: 'We cross-check claims against primary announcements and multiple authoritative news outlets before featuring them.' }
+    ]
+  },
+  services: {
+    heading: 'Digital Services, Cloud Utilities & Productivity Platforms',
+    intro: [
+      'WorldNewzs Services tracks essential online platforms, SaaS tools, fintech utilities, digital public infrastructure, and enterprise service providers. We help individuals and small businesses compare reliability, security updates, pricing changes, and workflow integrations.',
+      'From cloud storage and collaboration suites to digital payments, cybersecurity services, and public e-governance portals, our briefings focus on practical everyday usefulness.'
+    ],
+    topics: ['SaaS & Productivity Platforms', 'Digital Payments & Fintech', 'Cloud Hosting & Developer Services', 'Public Digital Infrastructure', 'Service Outages & Security Updates'],
+    faqs: [
+      { q: 'What kinds of services are covered in this section?', a: 'We highlight consumer digital utilities, cloud and SaaS software, payment networks, telecom services, and public online portals.' },
+      { q: 'Does WorldNewzs track service outages or policy updates?', a: 'Yes, notable pricing revisions, privacy policy updates, and widespread platform outages are covered as they develop.' },
+      { q: 'Where can I find curated software and consumer discounts?', a: 'Visit /amazon-products for verified product and tech accessory deals.' }
+    ]
+  },
+  cartoons: {
+    heading: 'Cartoons, Editorial Satire, Anime & Visual Storytelling',
+    intro: [
+      'WorldNewzs Cartoons celebrates animated storytelling across political editorial cartoons, classic comic strips, anime releases, manga adaptations, and major animation studio projects from Pixar, Disney, and independent creators worldwide.',
+      'We follow festival premieres, streaming schedules, creator interviews, and the evolution of visual satire and 2D/3D animation craft in modern culture.'
+    ],
+    topics: ['Editorial Cartoons & Satire', 'Anime & Manga News', 'Animated Films & Series', 'Comic Books & Graphic Novels', 'Animation Studios & Creators'],
+    faqs: [
+      { q: 'Does this section cover anime and animated movies?', a: 'Yes, we track major anime seasons, manga news, animated feature films, comic book releases, and classic cartoons.' },
+      { q: 'What is the role of editorial cartoons in journalism?', a: 'Editorial cartoons distill complex civic, economic, and cultural issues into accessible visual commentary and satire.' },
+      { q: 'Where can I find broader cinema and TV news?', a: 'Explore our Entertainment section at /entertainment and our Movies Database at /movies.' }
+    ]
+  },
+  'science-health': {
+    heading: 'Science Discoveries, Medical Research & Public Health',
+    intro: [
+      'WorldNewzs Science & Health covers peer-reviewed medical breakthroughs, clinical trials, public health advisories, space exploration missions, physics discoveries, and climate science. Our goal is to translate dense research papers into accurate, accessible briefings without sensational hype.',
+      'We distinguish preliminary laboratory findings from established clinical evidence so readers can understand real-world implications for wellness, medicine, energy, and the environment.'
+    ],
+    topics: ['Medical Research & Clinical Trials', 'Public Health & Preventive Care', 'Space Exploration & Astrophysics', 'Climate Science & Clean Energy', 'Materials, Physics & Biotech'],
+    faqs: [
+      { q: 'Is WorldNewzs Health coverage medical advice?', a: 'No. Health reporting is purely educational and summarizes published research; consult qualified healthcare professionals for medical decisions.' },
+      { q: 'How are scientific studies contextualized?', a: 'We note study scope, publication source, and whether findings are early-stage research or replicated clinical consensus.' },
+      { q: 'What space and climate topics are included?', a: 'Coverage spans orbital missions, telescope observations, extreme weather science, battery tech, and clean energy transitions.' }
+    ]
+  },
+  sports: {
+    heading: 'Global Sports Scores, Match Analysis & Transfers',
+    intro: [
+      'WorldNewzs Sports follows cricket, football, basketball, tennis, motorsport, and Olympic disciplines with tournament previews, post-match tactical takeaways, injury reports, and transfer market news.',
+      'From league standings and player milestones to sports analytics and broadcast schedules, our sports desk brings concise updates for fans worldwide.'
+    ],
+    topics: ['Cricket Series & Match Analysis', 'Football Leagues & Transfers', 'Tennis Grand Slams & Rankings', 'Basketball, NFL & Motorsport', 'Sports Analytics & Tournaments'],
+    faqs: [
+      { q: 'Which sports are covered on WorldNewzs?', a: 'We cover cricket, international and club football, tennis, basketball, athletics, motorsport, and major multi-sport championships.' },
+      { q: 'Does WorldNewzs feature sports analytics deep dives?', a: 'Yes, see our investigative briefings at /editorial-briefings for long-form analysis on how data shapes modern sports.' },
+      { q: 'Can I read sports match reactions on mobile?', a: 'Yes, WorldNewzs is responsive across desktop, tablet, and mobile browsers.' }
+    ]
+  },
+  money: {
+    heading: 'Personal Finance, Investing & Economic Literacy',
+    intro: [
+      'WorldNewzs Money breaks down budgeting frameworks, savings vehicles, taxation rules, retirement planning, credit hygiene, inflation trends, and interest-rate policy into clear, actionable education.',
+      'Whether managing early-career income, evaluating mutual funds and fixed-income instruments, or interpreting household inflation pressures, our focus is practical financial literacy grounded in verified macroeconomic data.'
+    ],
+    topics: ['Budgeting & Emergency Savings', 'Taxes & Policy Changes', 'Mutual Funds & Long-Term Investing', 'Interest Rates & Inflation', 'Credit & Debt Management'],
+    faqs: [
+      { q: 'What is the difference between Money and Stocks on WorldNewzs?', a: 'Money focuses on personal finance, taxes, savings, and macroeconomic impacts, while Stocks provides live index and ticker snapshots.' },
+      { q: 'Does WorldNewzs sell financial advisory services?', a: 'No. All articles and market summaries are free educational resources.' },
+      { q: 'How often are economic indicators updated?', a: 'We update coverage as central bank decisions, CPI prints, and fiscal policy announcements are released.' }
+    ]
+  },
+  shopping: {
+    heading: 'Retail Trends, E-Commerce & Smart Consumer Buying',
+    intro: [
+      'WorldNewzs Shopping examines global retail dynamics, e-commerce logistics, consumer protection, product launch cycles, and price-comparison strategies. We help shoppers separate genuine value from marketing hype.',
+      'Pair our retail reporting with the WorldNewzs Deals Hub at /amazon-products for verified daily offers across electronics, home essentials, fashion, and lifestyle categories.'
+    ],
+    topics: ['E-Commerce & Retail Earnings', 'Consumer Rights & Return Policies', 'Product Buying Guides', 'Seasonal Sale Analysis', 'Price History & Deal Verification'],
+    faqs: [
+      { q: 'Where can I browse active product deals?', a: 'Visit our Deals Hub at /amazon-products for daily verified Amazon India offers with transparent MRP comparisons.' },
+      { q: 'How does WorldNewzs distinguish editorial news from affiliate offers?', a: 'News articles and shopping guides are separated from clearly disclosed affiliate deal cards labeled with rel="sponsored".' },
+      { q: 'What categories receive the most buying guides?', a: 'Electronics, audio, home and kitchen appliances, fashion, beauty, fitness gear, and daily essentials.' }
+    ]
+  },
+  entertainment: {
+    heading: 'Entertainment News, Cinema, Streaming & Music',
+    intro: [
+      'WorldNewzs Entertainment covers theatrical film releases, streaming premieres, television series, music charts, awards season, and creator culture. Our reporting tracks box office momentum alongside thoughtful critical previews.',
+      'Combine entertainment headlines with our Movies Database at /movies to browse trending titles, ratings, synopses, and cast information.'
+    ],
+    topics: ['Film Releases & Box Office', 'Streaming & Television Series', 'Music Albums & Tours', 'Awards & Festivals', 'Celebrity & Creator Interviews'],
+    faqs: [
+      { q: 'Does WorldNewzs have a searchable movie directory?', a: 'Yes, visit /movies to explore trending releases, ratings, genres, and movie details.' },
+      { q: 'Are animated films and anime covered too?', a: 'Yes, dedicated anime, manga, and cartoon news is available at /cartoons.' },
+      { q: 'How frequently is entertainment coverage refreshed?', a: 'Entertainment headlines update continuously throughout the day as studio announcements and reviews arrive.' }
+    ]
+  },
+  lifestyle: {
+    heading: 'Modern Lifestyle, Wellness, Design & Culture',
+    intro: [
+      'WorldNewzs Lifestyle explores mindful living, home architecture, interior design, fashion shifts, workplace habits, and everyday wellness practices. Our stories blend practical inspiration with cultural context.',
+      'We highlight balanced approaches to productivity, sustainable consumption, personal growth, and urban living across diverse global communities.'
+    ],
+    topics: ['Wellness & Work-Life Balance', 'Architecture & Interior Design', 'Fashion & Sustainable Style', 'Productivity & Habits', 'Contemporary Culture'],
+    faqs: [
+      { q: 'What distinguishes Lifestyle from Science & Health?', a: 'Lifestyle covers everyday culture, design, fashion, and habit guides, while Science & Health focuses on clinical research and medical news.' },
+      { q: 'Does WorldNewzs cover travel and food as well?', a: 'Yes, explore dedicated sections for Travel at /travel and Food & Dining at /food.' },
+      { q: 'Can readers bookmark favorite lifestyle features?', a: 'Yes, click the bookmark icon on any story to save it locally in your browser.' }
+    ]
+  },
+  opinion: {
+    heading: 'Opinion Columns, Editorial Analysis & Policy Debates',
+    intro: [
+      'WorldNewzs Opinion showcases reasoned viewpoints, analytical columns, and multi-perspective commentary on economics, technology governance, geopolitics, and modern society. Every column is labeled as commentary to remain clearly distinct from straight news reporting.',
+      'We encourage thoughtful civic engagement by pairing editorial viewpoints with primary source references and community polling.'
+    ],
+    topics: ['Technology & AI Governance', 'Economic Policy Commentary', 'Global Affairs Perspectives', 'Workplace & Culture Essays', 'Long-Form Editorial Briefings'],
+    faqs: [
+      { q: 'How are Opinion columns separated from factual news?', a: 'Commentary pieces are categorized under Opinion or Editorial Briefings and clearly attributed as analytical perspectives.' },
+      { q: 'Where can I read full-length investigative essays?', a: 'Visit /editorial-briefings for multi-source analytical deep dives.' },
+      { q: 'Can readers pitch guest columns?', a: 'Yes, send guest editorial proposals to editorial@worldnewzs.in via our Contact page.' }
+    ]
+  },
+  'local-news': {
+    heading: 'Local & Regional News, Civic Updates & Infrastructure',
+    intro: [
+      'WorldNewzs Local News brings together regional civic reporting, municipal policy decisions, urban transit upgrades, weather alerts, and community milestones—with focused coverage of Hyderabad, Telangana, and major Indian metropolitan centers alongside notable US city news.',
+      'Stay connected to hyper-local infrastructure, education boards, economic initiatives, and public service advisories that directly affect day-to-day life.'
+    ],
+    topics: ['Civic & Municipal Updates', 'Transit & Road Infrastructure', 'Regional Economy & Jobs', 'Local Weather & Alerts', 'Community Events & Culture'],
+    faqs: [
+      { q: 'Which regions receive primary local coverage?', a: 'Our local desk prioritizes Hyderabad, Telangana, and major Indian metros alongside broader civic stories.' },
+      { q: 'Where can I check regional transit and commute routes?', a: 'Use our Transportation guide at /transportation and Weather dashboard at /weather.' },
+      { q: 'How can readers submit local news tips?', a: 'Share verified tips or civic updates through our Contact Us page at /contact.' }
+    ]
+  },
+  'podcasts-videos': {
+    heading: 'Podcasts, Video Explainers & Multimedia Briefings',
+    intro: [
+      'WorldNewzs Podcasts & Videos aggregates audio discussions, investigative interviews, newsroom explainers, and short-form visual clips across technology, finance, sports, science, and world affairs.',
+      'Prefer quick vertical highlights? Explore our curated short-form video feed at /trending-videos for rapid visual updates on top stories.'
+    ],
+    topics: ['Investigative Audio Podcasts', 'Video News Explainers', 'Expert & Founder Interviews', 'Tech & Product Demos', 'Short-Form Highlights'],
+    faqs: [
+      { q: 'Are podcasts and video clips free to watch?', a: 'Yes, all embedded multimedia players and briefings on WorldNewzs are free to access.' },
+      { q: 'Where are short-form trending videos located?', a: 'Visit /trending-videos for curated short-form video news highlights.' },
+      { q: 'Can I read transcripts or text briefings instead?', a: 'Yes, explore our text categories and Editorial Briefings at /editorial-briefings.' }
+    ]
   }
 };
 
@@ -426,6 +712,8 @@ export default async function handler(req, res) {
   let keywords = 'news, breaking news, latest headlines, WorldNewzs';
   let ogType = 'website';
   let robotsMeta = '';
+  let httpStatus = 200;
+  let cacheControl = 'public, max-age=900, stale-while-revalidate=43200';
   let articleJsonLd = null;
   let richFallbackBody = '';
 
@@ -435,7 +723,7 @@ export default async function handler(req, res) {
     const fullUrl = `https://worldnewz.onrender.com/api${endpoint}`;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1200);
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
       const res = await fetch(fullUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
       if (res.ok) {
@@ -454,6 +742,7 @@ export default async function handler(req, res) {
         (categoryFilter === 'science-health' && (a.category === 'science' || a.category === 'health'))
       );
       if (filtered.length > 0) return filtered;
+      return [];
     }
     return fallbackNews;
   };
@@ -507,21 +796,31 @@ export default async function handler(req, res) {
     `;
   };
 
+  // Helper: Format Slug matching backend SeoController.GenerateSlug
+  const toArticleSlug = (str) => {
+    if (!str) return 'article';
+    const raw = String(str).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (raw.length <= 60) return raw || 'article';
+    const sliced = raw.slice(0, 60);
+    const lastDash = sliced.lastIndexOf('-');
+    return (lastDash > 30 ? sliced.slice(0, lastDash) : sliced).replace(/^-+|-+$/g, '') || 'article';
+  };
+
   // Helper: Format Rich Article List
   const renderArticleListHtml = (articles) => {
     let html = '';
-    const itemsToRender = (Array.isArray(articles) && articles.length > 0) ? articles.slice(0, 8) : fallbackNews.slice(0, 8);
+    const itemsToRender = Array.isArray(articles) ? articles.slice(0, 8) : [];
+    if (itemsToRender.length === 0) return '';
     itemsToRender.forEach(article => {
       const artTitle = article.title || article.headline || 'Verified News Report';
       const artDesc = article.description || article.summary || 'Detailed analytical coverage and real-time updates from verified international journalism desks.';
-      const artSlug = article.id || artTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      const pubDate = article.publishedAt ? new Date(article.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'August 21, 2026';
+      const artSlug = article.id || toArticleSlug(artTitle);
+      const pubDate = article.publishedAt ? new Date(article.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
       html += `
         <article style="margin-bottom: 28px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 20px;">
           <h3 style="margin-top: 0; font-size: 1.32rem; font-weight: 700; line-height: 1.4;"><a href="/article/${artSlug}" style="color: #0f172a; text-decoration: none;">${escapeHtml(artTitle)}</a></h3>
-          <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 8px;"><strong>Published:</strong> ${escapeHtml(pubDate)} | <strong>Category:</strong> ${escapeHtml(article.category || 'News')} | <strong>Source:</strong> ${escapeHtml(typeof article.source === 'string' ? article.source : (article.source?.name || 'Verified Wire'))}</p>
+          <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 8px;">${pubDate ? `<strong>Published:</strong> ${escapeHtml(pubDate)} | ` : ''}<strong>Category:</strong> ${escapeHtml(article.category || 'News')} | <strong>Source:</strong> ${escapeHtml(typeof article.source === 'string' ? article.source : (article.source?.name || 'Verified Wire'))}</p>
           <p style="line-height: 1.75; color: #334155; font-size: 0.98rem;">${escapeHtml(artDesc)}</p>
-          <p style="line-height: 1.7; color: #475569; font-size: 0.92rem;">In-depth reporting underscores the multifaceted consequences of this development across public policy, economic forecasts, and community impact. Readers can inspect primary wire disclosures, factual timelines, and verified context.</p>
           <p><a href="/article/${artSlug}" style="color: #c83a15; font-weight: 700; text-decoration: none; font-size: 0.95rem;">Read Comprehensive Report &rarr;</a></p>
         </article>
       `;
@@ -622,6 +921,9 @@ export default async function handler(req, res) {
     canonical = meta.canonical;
     keywords = meta.keywords || keywords;
     ogType = meta.ogType || ogType;
+    if (meta.noIndex) {
+      robotsMeta = 'noindex, follow';
+    }
 
     let pageContent = '';
 
@@ -703,13 +1005,59 @@ export default async function handler(req, res) {
         ])}
       `;
     }
-    // 3. Stocks Market Page
+    // 3. Stocks Market Page (Live NYSE quotes from /api/stocks)
     else if (activePage === 'stocks') {
+      let liveStocks = [];
+      let lastUpdated = '';
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const sRes = await fetch('https://worldnewz.onrender.com/api/stocks?exchange=NYSE', { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          if (Array.isArray(sData.stocks)) {
+            liveStocks = sData.stocks.slice(0, 12);
+          }
+          lastUpdated = sData.lastUpdated || '';
+        }
+      } catch {
+        // graceful fallback
+      }
+
+      const stocksTableHtml = liveStocks.length > 0 ? `
+        <section style="margin-top: 24px; margin-bottom: 28px;">
+          <h2 style="font-size: 1.4rem; font-weight: 700; color: #0f172a;">Live Market Snapshot (NYSE)${lastUpdated ? ` – Updated ${escapeHtml(lastUpdated)}` : ''}</h2>
+          <table style="width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.95rem;">
+            <thead>
+              <tr style="border-bottom: 2px solid #cbd5e1; text-align: left;">
+                <th style="padding: 8px;">Symbol</th>
+                <th style="padding: 8px;">Company</th>
+                <th style="padding: 8px;">Price</th>
+                <th style="padding: 8px;">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${liveStocks.map(st => `
+                <tr style="border-bottom: 1px solid #e2e8f0;">
+                  <td style="padding: 8px; font-weight: 700;">${escapeHtml(st.symbol)}</td>
+                  <td style="padding: 8px;">${escapeHtml(st.name)}</td>
+                  <td style="padding: 8px;">$${escapeHtml(Number(st.price || 0).toFixed(2))}</td>
+                  <td style="padding: 8px; color: ${Number(st.changePercent || 0) >= 0 ? '#16a34a' : '#dc2626'};">${Number(st.changePercent || 0) >= 0 ? '+' : ''}${escapeHtml(Number(st.changePercent || 0).toFixed(2))}%</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </section>
+      ` : '';
+
       pageContent = `
         <h1>Stock Market Live – Real-Time Indices, Sector Trackers & Market Analysis</h1>
         <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
-          Track live global equity indices, benchmark market movers, sector heatmaps, top gainers, losers, and macroeconomic indicators on the WorldNewzs Stock Market Live dashboard. Whether monitoring the Nifty 50, BSE Sensex, NASDAQ, S&P 500, or European bourses, our market intelligence desk delivers verified data points and analytical commentary.
+          Track live global equity indices, benchmark market movers, sector heatmaps, top gainers, losers, and macroeconomic indicators on the WorldNewzs Stock Market Live dashboard. Whether monitoring the Nifty 50, BSE Sensex, NASDAQ, S&amp;P 500, or NYSE leaders, our market intelligence desk delivers verified data points and analytical commentary.
         </p>
+
+        ${stocksTableHtml}
 
         <h2>Comprehensive Market Metrics We Monitor</h2>
         <ul>
@@ -1052,7 +1400,218 @@ export default async function handler(req, res) {
         ])}
       `;
     }
-    // 9. All News Category Pages
+    // 9. Disclaimer Page
+    else if (activePage === 'disclaimer') {
+      pageContent = `
+        <h1>Disclaimer – Editorial Notice, Attribution &amp; Liability Limits</h1>
+        <p style="font-size: 0.95rem; color: #64748b;"><strong>Last Updated: July 14, 2026</strong> | <strong>Effective Date: July 14, 2026</strong></p>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          WorldNewzs is an independent online news analysis and opinion platform. We analyze multiple authoritative news sources to provide original editorial summaries, analytical columns, and contextual briefings rather than simple republishing of wire reports.
+        </p>
+        <h2>1. Editorial Summaries &amp; Curation Process</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Our editorial staff regularly cross-references and evaluates reports across global outlets to write original commentary, explainers, and editorials. Insights, opinions, or forecasts published on WorldNewzs represent the analysis of WorldNewzs editors and contributors.
+        </p>
+        <h2>2. Accuracy &amp; Reference Content</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          While we strive to maintain high standards of analytical accuracy, the news environment changes rapidly. WorldNewzs references third-party primary news wires and published statements and makes no representations or warranties regarding the completeness, accuracy, or availability of linked third-party reports. Any reliance placed on reference material is at your own discretion.
+        </p>
+        <h2>3. External Outbound Links &amp; Attribution</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          We link to external authoritative outlets (such as BBC, Reuters, and Associated Press) to credit primary reporting and allow readers to inspect source material. WorldNewzs does not own, control, or endorse the privacy practices or content hosted on external domains.
+        </p>
+        <h2>4. Advertising Policy &amp; Content Separation</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          WorldNewzs displays advertising via Google AdSense and clearly labeled affiliate product deals to fund independent editorial operations. All advertising and sponsored elements are visually separated from editorial news blocks.
+        </p>
+        <h2>5. Financial, Health &amp; Intellectual Property Notices</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Financial market summaries and health-science briefings are provided strictly for informational and educational purposes and do not constitute licensed financial or medical advice. Original commentaries, layouts, and custom graphics belong to WorldNewzs; third-party trademarks remain the property of their respective owners under descriptive fair use.
+        </p>
+        <h2>6. Contact Details</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Questions regarding this Disclaimer or our curation process can be sent to ganeshkumard56@gmail.com or through our <a href="/contact" style="color: #c83a15;">Contact Us</a> page.
+        </p>
+        ${buildFaqSection([
+          { q: "Does WorldNewzs provide licensed financial or medical advice?", a: "No. Market dashboards, personal finance guides, and health briefings are strictly informational and educational." },
+          { q: "How does WorldNewzs handle third-party news attribution?", a: "Primary sources are credited directly with outbound reference links so readers can verify original reporting." },
+          { q: "How can I request a correction to an article summary?", a: "Email editorial@worldnewzs.in or use the Contact Us page with the article URL and supporting primary source documentation." }
+        ])}
+      `;
+    }
+    // 10. Editorial Briefings Page
+    else if (activePage === 'editorial-briefings') {
+      pageContent = `
+        <h1>Editorial Briefings – Original Analysis &amp; Multi-Source Research</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Original long-form analysis and expert commentary on the stories that shape global markets, technology, sports, climate, and public policy. Each WorldNewzs Editorial Briefing synthesizes findings from 50+ credible primary sources into concise takeaways and deep-dive research.
+        </p>
+        <article style="margin-bottom: 24px; border-left: 4px solid #e91e63; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">Global Economic Resilience: What May's Market Data Reveals</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 30, 2026 | Money | By Editorial Desk</p>
+          <p style="line-height: 1.75; color: #334155;">Examines the widening divergence between developed economies (0.8–1.2% GDP growth) and emerging markets (4–7%), enterprise AI software expansion, and why G7 central banks are maintaining cautious data-dependent interest rate policies.</p>
+        </article>
+        <article style="margin-bottom: 24px; border-left: 4px solid #f44336; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">Sports Analytics Revolution: How Data Changed the Game</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 28, 2026 | Sports | By Sports Analysis Team</p>
+          <p style="line-height: 1.75; color: #334155;">Investigates how 50+ professional sports organizations deploy AI scouting, biomechanical injury prediction, and real-time computer vision tracking—plus the governance challenges surrounding athlete biometric data.</p>
+        </article>
+        <article style="margin-bottom: 24px; border-left: 4px solid #ff9800; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">Technology's Productivity Paradox: Why Workers Feel Busier Despite AI</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 27, 2026 | Money | By Technology &amp; Society Correspondent</p>
+          <p style="line-height: 1.75; color: #334155;">Synthesizes surveys from 180+ companies showing how context-switching across 9–12 daily tools, expanding scope expectations, and workplace monitoring offset automation gains and drive higher cognitive load.</p>
+        </article>
+        <article style="margin-bottom: 24px; border-left: 4px solid #0ea5e9; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">Global Food Security Crisis: Behind the Headlines of Rising Prices</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 26, 2026 | Food | By Agriculture &amp; Development Correspondent</p>
+          <p style="line-height: 1.75; color: #334155;">Explores permanent climate shifts affecting crop yields, supply chain fragmentation, and why smallholder farmers producing 80% of developing-world food receive less than 1% of agricultural innovation investment.</p>
+        </article>
+        <article style="margin-bottom: 24px; border-left: 4px solid #16a34a; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">Climate Action in 2026: Corporate Commitments vs. Reality</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 25, 2026 | Discover | By Sustainability Correspondent</p>
+          <p style="line-height: 1.75; color: #334155;">Audits 200+ corporate climate pledges, contrasting strong Scope 1 and 2 progress (65% on track) against persistent Scope 3 supply-chain decarbonization barriers and expanding mandatory carbon pricing regimes.</p>
+        </article>
+        <article style="margin-bottom: 24px; border-left: 4px solid #7c3aed; padding: 14px 18px; background: #f8fafc;">
+          <h2 style="margin-top: 0; font-size: 1.35rem;">The AI Regulation Patchwork: Why Global Coordination Is Failing</h2>
+          <p style="font-size: 0.85rem; color: #64748b;">May 24, 2026 | Money | By Technology Policy Correspondent</p>
+          <p style="line-height: 1.75; color: #334155;">Compares diverging AI governance models across the EU, US, China, and India, analyzing compliance conflicts, open-source regulatory arbitrage, and the exclusion of developing nations from standards-setting bodies.</p>
+        </article>
+        ${buildFaqSection([
+          { q: "How are WorldNewzs Editorial Briefings produced?", a: "Each briefing synthesizes public data, research publications, regulatory filings, and attributed reporting from 50+ credible sources." },
+          { q: "Where can I read WorldNewzs verification standards?", a: "Review our full fact-checking and attribution principles on the Editorial Guidelines page at /editorial-guidelines." },
+          { q: "Are briefings free to read?", a: "Yes, every briefing and full analysis dossier on WorldNewzs is free with no paywall." }
+        ])}
+      `;
+    }
+    // 11. Editorial Guidelines Page
+    else if (activePage === 'editorial-guidelines') {
+      pageContent = `
+        <h1>Editorial Guidelines – Standards of Accuracy, Ethics &amp; Transparency</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          WorldNewzs adheres to rigorous journalistic standards covering factual verification, source attribution, non-partisan framing, corrections transparency, and commercial independence.
+        </p>
+        <h2>Verification &amp; Multi-Source Cross-Checking</h2>
+        <p style="line-height: 1.75; color: #334155;">Every news briefing is cross-checked against multiple established international wires, primary public records, or peer-reviewed research publications before syndication.</p>
+        <h2>Clear Separation of News, Opinion &amp; Commerce</h2>
+        <p style="line-height: 1.75; color: #334155;">Opinion columns and analytical briefings are explicitly labeled, and advertising or affiliate shopping content is visually isolated from editorial reporting.</p>
+        <h2>Corrections &amp; Accountability</h2>
+        <p style="line-height: 1.75; color: #334155;">When a factual error is identified, our editorial desk promptly investigates, updates the affected record, and welcomes reader feedback via <a href="/contact" style="color: #c83a15;">Contact Us</a> or editorial@worldnewzs.in.</p>
+      `;
+    }
+    // 12. Terms & Conditions Page
+    else if (activePage === 'terms') {
+      pageContent = `
+        <h1>Terms &amp; Conditions – User Agreement &amp; Platform Rules</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          By accessing WorldNewzs (https://worldnewzs.in), you agree to abide by these Terms and Conditions governing acceptable use, intellectual property, interactive features, third-party links, and liability limitations.
+        </p>
+        <h2>1. Acceptable Use</h2>
+        <p style="line-height: 1.75; color: #334155;">Users may browse news briefings, participate in community polls and quizzes, and use reader utilities for lawful personal or educational purposes. Automated abuse, vote manipulation, and unauthorized scraping are prohibited.</p>
+        <h2>2. Intellectual Property</h2>
+        <p style="line-height: 1.75; color: #334155;">Original editorial text, visual layouts, code, and interactive games on WorldNewzs are protected under applicable copyright laws. Referenced headlines and external links remain the property of their respective publishers.</p>
+        <h2>3. External Links &amp; Service Availability</h2>
+        <p style="line-height: 1.75; color: #334155;">WorldNewzs provides links to external news organizations and commercial partners without controlling their content or uptime. Features are provided on an "as-is" basis and may be updated periodically.</p>
+      `;
+    }
+    // 13. Polls History & Leaderboard Page
+    else if (activePage === 'polls-history') {
+      pageContent = `
+        <h1>Opinion Polls History &amp; Community Leaderboard</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Explore archived WorldNewzs community opinion polls, historical public sentiment distributions, and top contributor standings across politics, technology, business, sports, and global culture.
+        </p>
+        <h2>Track Public Sentiment Trends Over Time</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Every completed poll is archived with aggregated vote totals and participation timestamps, allowing readers and researchers to review how community perspectives evolved during major news cycles, elections, and technological shifts.
+        </p>
+        <h2>Community Leaderboard &amp; Participation Rewards</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Switch between the Leaderboard tab and the full Submissions History table to inspect historical voting records, filter by keyword, or track civic engagement streaks. Ready to vote on today's active questions? Visit <a href="/polls" style="color: #c83a15; font-weight: 700;">Community Opinion Polls &rarr;</a>
+        </p>
+        ${buildFaqSection([
+          { q: "Are individual voter identities exposed in Polls History?", a: "No. Historical poll aggregates and public leaderboards preserve privacy and never disclose sensitive personal contact details." },
+          { q: "Can I search past poll topics?", a: "Yes, use the interactive search box on the Polls History page to filter archived questions and results." },
+          { q: "How often is the polls archive updated?", a: "Results update automatically as readers cast votes and active polls conclude." }
+        ])}
+      `;
+    }
+    // 14. Quiz History & Leaderboard Page
+    else if (activePage === 'quiz-history') {
+      pageContent = `
+        <h1>Quiz History &amp; Leaderboard – Trivia Scores &amp; Mastery Badges</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Review your completed WorldNewzs Daily Trivia Badge Quiz attempts, inspect past answers, track earned coin rewards, and compare rankings on the global community leaderboard.
+        </p>
+        <h2>Monitor Progress Across News Categories</h2>
+        <p style="line-height: 1.75; color: #334155;">
+          Consistent recall practice helps turn daily headlines into durable general knowledge across science, world affairs, technology, history, business, and sports. Launch a new challenge anytime on our <a href="/badge-quiz" style="color: #c83a15; font-weight: 700;">Daily Badge Quiz &rarr;</a>
+        </p>
+      `;
+    }
+    // 15. Interactive Utility Pages (avoid generic category boilerplate)
+    else if (activePage === 'play-games') {
+      pageContent = `
+        <h1>Play Games Online – Free Browser Arcade on WorldNewzs</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Take a break from the news cycle with free, instant-play browser games on WorldNewzs. Challenge friends and climb global leaderboards in DVCubie2026 Snake Arena, Chess, Retro Mario, and Hit Goal—no downloads or installations required.
+        </p>
+        <ul>
+          <li><a href="/games/dvcubie2026" style="color: #c83a15; font-weight: 700;">DVCubie2026 Cube-Merging Snake Arena</a> – High-speed arcade merging with global scoreboards and completed-time rankings.</li>
+          <li><a href="/games/chess" style="color: #c83a15; font-weight: 700;">Chess</a> – Classic strategy gameplay directly in your browser.</li>
+          <li><a href="/games/mario" style="color: #c83a15; font-weight: 700;">Retro Mario</a> – Nostalgic side-scrolling platforming action.</li>
+          <li><a href="/games/hit-goal" style="color: #c83a15; font-weight: 700;">Hit Goal</a> – Fast-paced soccer target challenge.</li>
+        </ul>
+      `;
+    }
+    else if (activePage === 'trending-videos') {
+      pageContent = `
+        <h1>Trending Videos &amp; Shorts – Curated Visual News Highlights</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Watch curated short-form news clips, breaking event highlights, technology demonstrations, sports moments, and science explainers selected by the WorldNewzs editorial desk.
+        </p>
+        <p style="line-height: 1.75; color: #334155;">Prefer long-form interviews and audio discussions? Explore our <a href="/podcasts-videos" style="color: #c83a15;">Podcasts &amp; Videos</a> hub.</p>
+      `;
+    }
+    else if (activePage === 'chatbot') {
+      pageContent = `
+        <h1>NewsBot AI Assistant – Real-Time News Lookup &amp; Briefings</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Ask questions about breaking headlines, summarize multi-category news topics, and discover relevant WorldNewzs briefings using our interactive AI News Assistant.
+        </p>
+      `;
+    }
+    else if (activePage === 'transportation') {
+      pageContent = `
+        <h1>Transportation &amp; Transit Guide – Route Planning &amp; Commute Info</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Explore regional commute routes, cab service directories, transit timings, and travel connectivity guides on WorldNewzs Transportation. Pair route planning with live conditions on our <a href="/weather" style="color: #c83a15;">Weather Forecast</a> page.
+        </p>
+      `;
+    }
+    else if (activePage === 'weather') {
+      pageContent = `
+        <h1>Weather Forecast – Local Temperatures, Radar &amp; Climate Alerts</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Check current temperatures, humidity, wind speeds, hourly forecasts, and regional weather alerts across major cities worldwide on WorldNewzs Weather.
+        </p>
+      `;
+    }
+    else if (activePage === 'movies') {
+      pageContent = `
+        <h1>Movies Database – Trending Releases, Ratings &amp; Film Info</h1>
+        <p style="font-size: 1.1rem; line-height: 1.8; color: #334155;">
+          Browse trending cinema releases, audience ratings, cast profiles, genres, and release schedules in the WorldNewzs Movies Database. For box office headlines and celebrity news, visit <a href="/entertainment" style="color: #c83a15;">Entertainment News</a>.
+        </p>
+      `;
+    }
+    else if (activePage === 'search' || activePage === 'gsearch' || activePage === 'bookmarks' || activePage === 'comments') {
+      pageContent = `
+        <h1>${escapeHtml(title)}</h1>
+        <p style="font-size: 1.05rem; line-height: 1.75; color: #334155;">${escapeHtml(description)}</p>
+        <p><a href="/" style="color: #c83a15; font-weight: 700;">&larr; Browse Top News &amp; Categories</a></p>
+      `;
+    }
+    // 16. All News Category Pages (with unique editorial copy per category)
     else {
       const endpointMap = {
         'science-health': '/news/science-health',
@@ -1066,7 +1625,6 @@ export default async function handler(req, res) {
         'food': '/news/food',
         'entertainment': '/news/entertainment',
         'gaming': '/news/gaming',
-        'stocks': '/news/stocks',
         'lifestyle': '/news/lifestyle',
         'education': '/news/education',
         'opinion': '/news/opinion',
@@ -1074,30 +1632,34 @@ export default async function handler(req, res) {
         'podcasts-videos': '/news/podcasts-videos',
         'local-news': '/news/local-news',
         'services': '/news/services',
-        'cartoons': '/news/cartoons',
-        'movies': '/movies/browse'
+        'cartoons': '/news/cartoons'
       };
 
-      const endpoint = endpointMap[activePage] || `/news/search?category=${activePage}`;
+      const endpoint = endpointMap[activePage] || `/news/search?category=${encodeURIComponent(activePage)}`;
       const articles = await fetchArticlesWithFallback(endpoint, activePage);
       const articlesHtml = renderArticleListHtml(articles);
+      const editorial = CATEGORY_EDITORIAL[activePage];
+      const displayCategory = activePage.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
-      const categoryFaqs = [
+      const overviewHtml = editorial ? `
+        <section style="background: #f8fafc; border-left: 4px solid #c83a15; padding: 22px; margin-bottom: 30px; border-radius: 4px;">
+          <h2 style="font-size: 1.4rem; font-weight: 700; color: #0f172a; margin-top: 0;">${escapeHtml(editorial.heading)}</h2>
+          ${editorial.intro.map(para => `<p style="line-height: 1.75; color: #334155;">${escapeHtml(para)}</p>`).join('\n')}
+          <h3 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin-top: 16px; margin-bottom: 8px;">Core Coverage Areas</h3>
+          <ul style="margin: 0; padding-left: 20px; line-height: 1.7; color: #334155;">
+            ${editorial.topics.map(t => `<li>${escapeHtml(t)}</li>`).join('\n')}
+          </ul>
+        </section>
+      ` : '';
+
+      const categoryFaqs = editorial ? editorial.faqs : [
         {
-          q: `How often is the ${activePage} section updated on WorldNewzs?`,
-          a: `Our automated indexing systems update the ${activePage} feed in real-time as breaking developments emerge from authoritative global publications.`
+          q: `What does WorldNewzs cover in ${displayCategory}?`,
+          a: `We provide verified headlines, concise summaries, and context across ${displayCategory} from authoritative international sources.`
         },
         {
-          q: `What primary sources are curated in the ${activePage} category?`,
-          a: `We aggregate and verify reporting from established international journalism organizations, scientific journals, government registries, and specialized sector analysts.`
-        },
-        {
-          q: `Can I share or bookmark ${activePage} articles for offline reading?`,
-          a: `Yes, you can use our built-in Bookmarks tool to save stories and share verified summaries across social media platforms.`
-        },
-        {
-          q: `How does WorldNewzs ensure factual accuracy in ${activePage} news?`,
-          a: `Every story is cross-verified across multiple reporting wires to eliminate false claims and provide objective context before syndication.`
+          q: `How frequently is ${displayCategory} updated?`,
+          a: `Coverage refreshes continuously as verified dispatches become available throughout the day.`
         }
       ];
 
@@ -1107,23 +1669,14 @@ export default async function handler(req, res) {
           ${escapeHtml(description)}
         </p>
 
-        <section style="background: #f8fafc; border-left: 4px solid #c83a15; padding: 22px; margin-bottom: 30px; border-radius: 4px;">
-          <h2 style="font-size: 1.4rem; font-weight: 700; color: #0f172a; margin-top: 0;">Editorial Overview & Sector Background</h2>
-          <p style="line-height: 1.75; color: #334155;">
-            The ${escapeHtml(activePage)} domain is experiencing unprecedented acceleration, shaped by evolving global standards, technical innovations, and shifting public expectations. Our editorial desk actively cross-references multiple authoritative wires to provide balanced, comprehensive coverage that contextualizes immediate headlines within broader structural trends.
-          </p>
-          <p style="line-height: 1.75; color: #334155;">
-            Whether examining policy developments, economic ramifications, or cultural shifts, our goal is to empower readers with transparent, fact-checked reporting and actionable insights. Explore the curated stories and sector analyses below to stay ahead of the daily news cycle.
-          </p>
-          <p style="line-height: 1.75; color: #334155; margin-bottom: 0;">
-            Our syndication architecture continuously incorporates reader engagement metrics, community poll feedback, and investigative briefings to expand reporting coverage and foster an informed, globally connected audience.
-          </p>
-        </section>
+        ${overviewHtml}
 
+        ${articlesHtml ? `
         <section style="margin-top: 25px;">
-          <h2 style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-bottom: 18px;">Latest Articles & Briefings in ${escapeHtml(activePage)}</h2>
+          <h2 style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-bottom: 18px;">Latest ${escapeHtml(displayCategory)} Stories &amp; Briefings</h2>
           ${articlesHtml}
         </section>
+        ` : ''}
 
         ${buildFaqSection(categoryFaqs)}
       `;
@@ -1184,18 +1737,20 @@ export default async function handler(req, res) {
     const safeId = String(id).replace(/[^a-zA-Z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
     const words = safeId.split('-').filter(w => w.length > 2);
     let article = fallbackNews.find(a => a.id === safeId) || null;
+    let backendRespondedOk = false;
 
     if (!article && safeId) {
       try {
         const query = words.join(' ') || safeId.replace(/-/g, ' ');
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1200);
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
         const searchRes = await fetch(
           `https://worldnewz.onrender.com/api/news/search?query=${encodeURIComponent(query)}&pageSize=8`,
           { signal: controller.signal }
         );
         clearTimeout(timeoutId);
         if (searchRes.ok) {
+          backendRespondedOk = true;
           const data = await searchRes.json();
           const list = Array.isArray(data.results) ? data.results : (Array.isArray(data.articles) ? data.articles : []);
           const minMatches = Math.min(2, words.length);
@@ -1262,6 +1817,14 @@ export default async function handler(req, res) {
       description = 'Explore verified breaking news, latest updates, and analytical reporting across global categories on WorldNewzs.';
       canonical = `https://worldnewzs.in/article/${safeId}`;
       robotsMeta = 'noindex, follow';
+      if (backendRespondedOk) {
+        // Backend explicitly confirmed no matching article exists -> return HTTP 404 to prevent soft-404 / GSC crawl waste
+        httpStatus = 404;
+        cacheControl = 'public, max-age=300';
+      } else {
+        // Transient timeout or upstream error -> keep short cache so next request retries cleanly
+        cacheControl = 'public, max-age=60';
+      }
       richFallbackBody = `
         <article>
           <h1>${escapeHtml(readableTitle)}</h1>
@@ -1334,6 +1897,6 @@ export default async function handler(req, res) {
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=900, stale-while-revalidate=43200');
-  return res.status(200).send(html);
+  res.setHeader('Cache-Control', cacheControl);
+  return res.status(httpStatus).send(html);
 }

@@ -1,6 +1,11 @@
 {
   "cleanUrls": false,
   "trailingSlash": false,
+  "functions": {
+    "api/prerender.js": {
+      "includeFiles": "api/fallback_news.json"
+    }
+  },
   "redirects": [
     {
       "source": "/:path*",
@@ -105,6 +110,24 @@
       ]
     },
     {
+      "source": "/rss/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/(search|gsearch|bookmarks|comments)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
       "source": "/(.*)\\.(svg|png|jpg|jpeg|ico|gif|webp)",
       "headers": [
         {
@@ -189,7 +212,7 @@
       "destination": "/api/prerender?authorSlug=:slug"
     },
     {
-      "source": "/(politics|technology|business|science-health|lifestyle|education|opinion|trending|podcasts-videos|local-news|sports|money|weather|shopping|travel|food|entertainment|services|gaming|cartoons|stocks|badge-quiz|polls|about|contact|privacy-policy|terms|jobs|movies|transportation|chatbot|amazon-products|trending-videos|disclaimer|editorial-briefings|editorial-guidelines|play-games|polls-history|quiz-history)",
+      "source": "/(politics|technology|business|science-health|lifestyle|education|opinion|trending|podcasts-videos|local-news|sports|money|weather|shopping|travel|food|entertainment|services|gaming|cartoons|stocks|badge-quiz|polls|about|contact|privacy-policy|terms|jobs|movies|transportation|chatbot|amazon-products|trending-videos|disclaimer|editorial-briefings|editorial-guidelines|play-games|polls-history|quiz-history|search|gsearch|bookmarks|comments)",
       "destination": "/api/prerender?page=$1"
     },
     {

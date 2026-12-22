@@ -3,7 +3,9 @@ using System.Xml.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using WorldNewzWebAPI.Data;
 using WorldNewzWebAPI.Models;
 using WorldNewzWebAPI.Services;
 
@@ -16,18 +18,21 @@ namespace WorldNewzWebAPI.Controllers
         private readonly INewsEnrichmentService _enrichmentService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IMemoryCache _cache;
+        private readonly WorldNewsDbContext _db;
         private readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
         public RssController(
             INewsApiService newsApiService,
             INewsEnrichmentService enrichmentService,
             IHttpClientFactory httpClientFactory,
-            IMemoryCache cache)
+            IMemoryCache cache,
+            WorldNewsDbContext db)
         {
             _newsApiService = newsApiService;
             _enrichmentService = enrichmentService;
             _httpClientFactory = httpClientFactory;
             _cache = cache;
+            _db = db;
         }
 
         [HttpGet]
@@ -104,6 +109,8 @@ namespace WorldNewzWebAPI.Controllers
             );
 
             Response.Headers.CacheControl = "public, max-age=300";
+            // Prevent search engines from indexing raw RSS XML feeds as web pages
+            Response.Headers["X-Robots-Tag"] = "noindex, follow";
             return Content(feed.ToString(), "application/rss+xml");
         }
 
@@ -232,6 +239,38 @@ namespace WorldNewzWebAPI.Controllers
             catch (Exception ex)
             {
                 Console.WriteLine($"⚠️ RSS FetchArticlesInternal failed for feed '{feedType}': {ex.Message}");
+            }
+
+            if (articles.Count == 0)
+            {
+                try
+                {
+                    var enriched = await _db.EnrichedArticles
+                        .AsNoTracking()
+                        .OrderByDescending(e => e.EnrichedAt)
+                        .Take(25)
+                        .ToListAsync();
+
+                    articles = enriched
+                        .Where(e => !string.IsNullOrWhiteSpace(e.Headline) &&
+                                    e.Headline.Trim().Length >= 20 &&
+                                    !e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase) &&
+                                    !string.IsNullOrWhiteSpace(e.Url))
+                        .Select(e => new Article
+                        {
+                            Title = e.Headline,
+                            Description = e.Summary,
+                            Url = e.Url,
+                            UrlToImage = e.RefinedImageUrl,
+                            PublishedAt = e.EnrichedAt,
+                            Source = new Source { Name = "WorldNewzs Editorial Desk" }
+                        })
+                        .ToList();
+                }
+                catch (Exception dbEx)
+                {
+                    Console.WriteLine($"⚠️ RSS EnrichedArticles fallback failed for feed '{feedType}': {dbEx.Message}");
+                }
             }
 
             return articles

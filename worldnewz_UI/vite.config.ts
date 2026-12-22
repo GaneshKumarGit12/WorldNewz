@@ -1,60 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import sitemap from 'vite-plugin-sitemap'
 
 // https://vite.dev/config/
+// Note: Dynamic /sitemap.xml and /robots.txt are served by /api/sitemap and public/robots.txt.
+// Do NOT add vite-plugin-sitemap here, as it generates a static dist/sitemap.xml (with duplicate
+// root URL and 0 articles) that shadows /api/sitemap and overwrites public/robots.txt with a stub.
 export default defineConfig({
   plugins: [
     react(),
-    sitemap({
-      hostname: 'https://worldnewzs.in',
-      dynamicRoutes: [
-        '/',
-        '/politics',
-        '/technology',
-        '/business',
-        '/science-health',
-        '/lifestyle',
-        '/education',
-        '/opinion',
-        '/trending',
-        '/podcasts-videos',
-        '/local-news',
-        '/sports',
-        '/money',
-        '/weather',
-        '/shopping',
-        '/travel',
-        '/food',
-        '/entertainment',
-        '/services',
-        '/gaming',
-        '/cartoons',
-        '/stocks',
-        '/polls',
-        '/polls-history',
-        '/badge-quiz',
-        '/quiz-history',
-        '/movies',
-        '/transportation',
-        '/jobs',
-        '/trending-videos',
-        '/play-games',
-        '/games/dvcubie2026',
-        '/games/chess',
-        '/games/mario',
-        '/games/hit-goal',
-        '/editorial-briefings',
-        '/editorial-guidelines',
-        '/about',
-        '/contact',
-        '/privacy-policy',
-        '/terms',
-        '/disclaimer',
-        '/amazon-products',
-        '/chatbot'
-      ],
-    }),
   ],
   base: '/',   // 👈 required for Vercel/Custom domains (changed from GitHub Pages)
   build: {

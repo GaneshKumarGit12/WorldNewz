@@ -510,9 +510,9 @@ const Footer: React.FC = () => {
                   { label: "Privacy Policy", to: "/privacy-policy" },
                   { label: "Terms & Conditions", to: "/terms" },
                   { label: "Content Disclaimer", to: "/disclaimer" },
-                  { label: "RSS Feed", to: "/rss/discover", isExternal: true },
+                  { label: "RSS Feed", to: "/rss/discover", isExternal: true, type: "application/rss+xml", rel: "alternate" },
                 ].map((l) => (
-                  <MuiLink key={l.to} {...(l.isExternal ? { href: l.to } : { component: Link, to: l.to })} underline="hover" sx={{ color: "var(--color-ink-secondary, #9AA2B4)", "&:hover": { color: "var(--color-ink-primary, #FFFFFF)" }, fontSize: "0.82rem", fontFamily: "var(--sans)" }}>
+                  <MuiLink key={l.to} {...(l.isExternal ? { href: l.to, type: l.type, rel: l.rel } : { component: Link, to: l.to })} underline="hover" sx={{ color: "var(--color-ink-secondary, #9AA2B4)", "&:hover": { color: "var(--color-ink-primary, #FFFFFF)" }, fontSize: "0.82rem", fontFamily: "var(--sans)" }}>
                     {l.label}
                   </MuiLink>
                 ))}

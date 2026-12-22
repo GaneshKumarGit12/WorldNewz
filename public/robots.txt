@@ -13,37 +13,98 @@ Disallow: /search
 Disallow: /gsearch
 Disallow: /bookmarks
 Disallow: /comments
-Crawl-delay: 1
 
+# Note: Under RFC 9309, specific User-agent groups do NOT inherit rules from User-agent: *
 User-agent: Googlebot
 Allow: /
-Crawl-delay: 0
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 
 User-agent: Googlebot-News
 Allow: /
 Allow: /article/
 Allow: /read-article/
-Crawl-delay: 0
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 Crawl-delay: 1
 
 User-agent: GPTBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: anthropic-ai
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 Sitemap: https://worldnewzs.in/sitemap.xml
 Sitemap: https://worldnewzs.in/news-sitemap.xml
-Host: worldnewzs.in

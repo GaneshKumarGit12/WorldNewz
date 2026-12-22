@@ -129,6 +129,7 @@ namespace WorldNewzWebAPI.Controllers
             {
                 // Fetch up to 1000 latest cached articles from DB to dynamically populate in the sitemap
                 var articles = await _db.NewsArticles
+                    .AsNoTracking()
                     .OrderByDescending(a => a.PublishedAt)
                     .Take(1000)
                     .Select(a => new { a.Title, a.PublishedAt })
@@ -146,6 +147,33 @@ namespace WorldNewzWebAPI.Controllers
     <priority>0.6</priority>
     <lastmod>{lastMod}</lastmod>
   </url>");
+                }
+
+                // Supplement with verified EnrichedArticles when NewsArticles has few/no rows
+                if (articles.Count < 25)
+                {
+                    var enriched = await _db.EnrichedArticles
+                        .AsNoTracking()
+                        .OrderByDescending(e => e.EnrichedAt)
+                        .Take(150)
+                        .Select(e => new { e.Headline, e.EnrichedAt })
+                        .ToListAsync();
+
+                    foreach (var e in enriched)
+                    {
+                        if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var slug = GenerateSlug(e.Headline);
+                        var url = $"{siteUrl}/article/{slug}";
+                        if (!seenUrls.Add(url)) continue;
+                        var lastMod = e.EnrichedAt.ToString("yyyy-MM-dd");
+                        sb.AppendLine($@"  <url>
+    <loc>{System.Security.SecurityElement.Escape(url)}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+    <lastmod>{lastMod}</lastmod>
+  </url>");
+                    }
                 }
             }
             catch (Exception ex)
@@ -202,6 +230,42 @@ namespace WorldNewzWebAPI.Controllers
     </news:news>
   </url>");
                 }
+
+                // Supplement with recent EnrichedArticles published/enriched within the last 48 hours
+                if (articles.Count == 0)
+                {
+                    var enrichedNews = await _db.EnrichedArticles
+                        .AsNoTracking()
+                        .Where(e => e.EnrichedAt >= cutoff)
+                        .OrderByDescending(e => e.EnrichedAt)
+                        .Take(100)
+                        .Select(e => new { e.Headline, e.EnrichedAt })
+                        .ToListAsync();
+
+                    foreach (var e in enrichedNews)
+                    {
+                        if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var slug = GenerateSlug(e.Headline);
+                        var url = $"{siteUrl}/article/{slug}";
+                        if (!seenNewsUrls.Add(url)) continue;
+                        var pubDate = e.EnrichedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss+00:00");
+                        var escapedTitle = System.Security.SecurityElement.Escape(e.Headline);
+                        var escapedUrl = System.Security.SecurityElement.Escape(url);
+
+                        sb.AppendLine($@"  <url>
+    <loc>{escapedUrl}</loc>
+    <news:news>
+      <news:publication>
+        <news:name>WorldNewzs</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>{pubDate}</news:publication_date>
+      <news:title>{escapedTitle}</news:title>
+    </news:news>
+  </url>");
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -232,40 +296,101 @@ Disallow: /search
 Disallow: /gsearch
 Disallow: /bookmarks
 Disallow: /comments
-Crawl-delay: 1
 
+# Note: Under RFC 9309, specific User-agent groups do NOT inherit rules from User-agent: *
 User-agent: Googlebot
 Allow: /
-Crawl-delay: 0
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 
 User-agent: Googlebot-News
 Allow: /
 Allow: /article/
 Allow: /read-article/
-Crawl-delay: 0
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
+Disallow: /swagger/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /facebook-settings
+Disallow: /jobs/post-job
+Disallow: /p/
+Disallow: /hubs/
+Disallow: /health
+Disallow: /search
+Disallow: /gsearch
+Disallow: /bookmarks
+Disallow: /comments
 Crawl-delay: 1
 
 User-agent: GPTBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: anthropic-ai
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /search
+Disallow: /gsearch
 
 Sitemap: {siteUrl}/sitemap.xml
-Sitemap: {siteUrl}/news-sitemap.xml
-Host: worldnewzs.in";
+Sitemap: {siteUrl}/news-sitemap.xml";
             Response.Headers.CacheControl = "public, max-age=3600";
             return Content(content, "text/plain");
         }

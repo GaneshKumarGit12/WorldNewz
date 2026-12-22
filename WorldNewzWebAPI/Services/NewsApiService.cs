@@ -155,13 +155,52 @@ namespace WorldNewzWebAPI.Services
             return "Discover";
         }
 
+        private static bool IsLowQualityHeadline(string? headline)
+        {
+            if (string.IsNullOrWhiteSpace(headline)) return true;
+            var h = headline.Trim();
+            if (h.Length < 15) return true;
+            if (h.StartsWith("Links ", StringComparison.OrdinalIgnoreCase)) return true;
+            if (h.Contains("[Removed]", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static string[] GetKeywordsForCategory(string categoryName)
+        {
+            return categoryName.ToLowerInvariant() switch
+            {
+                "technology" => new[] { "ai", "tech", "software", "chip", "apple", "google", "microsoft", "openai", "nvidia", "tesla", "spacex", "cyber", "cloud", "data", "robot", "phone", "app" },
+                "business" => new[] { "business", "market", "company", "merger", "billion", "million", "earnings", "bank", "jpmorgan", "ceo", "economy", "tax", "trade", "deal", "revenue", "startup", "corp", "stock" },
+                "politics" => new[] { "politic", "trump", "president", "mayor", "government", "senate", "congress", "election", "policy", "law", "minister", "israel", "iran", "war", "diplom", "tariff", "court", "attorney" },
+                "science-health" => new[] { "science", "health", "medical", "study", "research", "superconduct", "physics", "space", "nasa", "climate", "energy", "cancer", "vaccine", "brain", "disease", "fda", "patient" },
+                "sports" => new[] { "sport", "football", "soccer", "cricket", "nba", "nfl", "tennis", "match", "league", "player", "coach", "goal", "tournament", "olympic", "championship" },
+                "money" => new[] { "money", "finance", "bank", "tax", "rate", "fed", "inflation", "invest", "stock", "bond", "dollar", "crypto", "bitcoin", "saving", "mortgage", "wealth", "budget" },
+                "stocks" => new[] { "stock", "market", "tsla", "nasdaq", "s&p", "dow", "nifty", "sensex", "share", "equity", "earnings", "investor", "trading", "wall street" },
+                "education" => new[] { "education", "school", "university", "college", "student", "teacher", "campus", "learning", "degree", "exam", "research", "study", "academic" },
+                "entertainment" => new[] { "movie", "film", "music", "actor", "hollywood", "netflix", "disney", "streaming", "tv", "show", "album", "celebrity", "concert", "box office" },
+                "gaming" => new[] { "game", "gaming", "xbox", "playstation", "nintendo", "steam", "esport", "gamer", "console", "pc" },
+                "food" => new[] { "food", "recipe", "restaurant", "chef", "cooking", "diet", "nutrition", "grocery", "dining", "meal", "coffee" },
+                "travel" => new[] { "travel", "flight", "airline", "hotel", "airport", "tourism", "tourist", "destination", "vacation", "visa", "transit" },
+                "shopping" => new[] { "shop", "retail", "amazon", "deal", "discount", "store", "consumer", "price", "ecommerce", "brand", "sale" },
+                "services" => new[] { "service", "platform", "saas", "tool", "cloud", "utility", "app", "security", "payment", "digital", "software" },
+                "cartoons" => new[] { "cartoon", "anime", "manga", "comic", "animation", "pixar", "disney", "nickelodeon", "animated" },
+                "lifestyle" => new[] { "lifestyle", "wellness", "fashion", "home", "design", "culture", "living", "fitness", "sleep", "mindful" },
+                "opinion" => new[] { "opinion", "editorial", "column", "commentary", "perspective", "why ", "should ", "must " },
+                "trending" => new[] { "viral", "trend", "social", "elon", "musk", "trump", "ai", "tesla", "spacex", "breaking" },
+                "podcasts-videos" => new[] { "podcast", "video", "interview", "watch", "listen", "youtube", "episode", "clip" },
+                "local-news" => new[] { "india", "hyderabad", "telangana", "delhi", "mumbai", "nyc", "city", "mayor", "local", "state" },
+                _ => Array.Empty<string>()
+            };
+        }
+
         private async Task<NewsApiFetchResult> GetDatabaseFallbackResult(NewsQueryContext context)
         {
             try
             {
                 var categoryName = MapContextToCategory(context);
+                var offset = Math.Max(0, (context.Page - 1) * context.PageSize);
                 
-                // Fetch the category
+                // 1. Primary DB table: NewsArticles
                 var category = await _db.Categories.FirstOrDefaultAsync(c => c.Name.ToLower() == categoryName.ToLower());
                 if (category == null)
                 {
@@ -170,8 +209,8 @@ namespace WorldNewzWebAPI.Services
 
                 if (category != null)
                 {
-                    var offset = (context.Page - 1) * context.PageSize;
                     var dbArticles = await _db.NewsArticles
+                        .AsNoTracking()
                         .Where(a => a.CategoryId == category.Id)
                         .OrderByDescending(a => a.PublishedAt ?? a.CachedAt)
                         .Skip(offset)
@@ -180,9 +219,8 @@ namespace WorldNewzWebAPI.Services
 
                     if (dbArticles.Any())
                     {
-                        Console.WriteLine($"[NewsApiService] Using database fallback for category: {categoryName} (Count: {dbArticles.Count})");
+                        Console.WriteLine($"[NewsApiService] Using NewsArticles database fallback for category: {categoryName} (Count: {dbArticles.Count})");
                         
-                        // Map database articles to the News API JSON schema
                         var articlesJson = dbArticles.Select(a => new
                         {
                             title = a.Title,
@@ -200,8 +238,118 @@ namespace WorldNewzWebAPI.Services
                             articles = articlesJson
                         };
 
-                        var jsonString = JsonSerializer.Serialize(responseObj);
-                        return new NewsApiFetchResult(true, jsonString, 200);
+                        return new NewsApiFetchResult(true, JsonSerializer.Serialize(responseObj), 200);
+                    }
+                }
+
+                // 2. Secondary DB table: EnrichedArticles (frequently populated with verified 600-800+ word briefings)
+                var recentEnriched = await _db.EnrichedArticles
+                    .AsNoTracking()
+                    .OrderByDescending(e => e.EnrichedAt)
+                    .Take(120)
+                    .ToListAsync();
+
+                var cleanEnriched = recentEnriched
+                    .Where(e => !IsLowQualityHeadline(e.Headline) && !string.IsNullOrWhiteSpace(e.Summary))
+                    .GroupBy(e => e.Headline.Trim().ToLowerInvariant())
+                    .Select(g => g.First())
+                    .ToList();
+
+                if (cleanEnriched.Count > 0)
+                {
+                    List<EnrichedArticle> matched;
+
+                    if (!string.IsNullOrWhiteSpace(context.Query) && !context.Query.Contains(" OR ", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var queryTerms = context.Query
+                            .ToLowerInvariant()
+                            .Split(new[] { ' ', '-', ',', '.', ':', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Where(t => t.Length > 2)
+                            .Distinct()
+                            .ToArray();
+
+                        if (queryTerms.Length > 0)
+                        {
+                            matched = cleanEnriched
+                                .Select(e => new
+                                {
+                                    Article = e,
+                                    Score = queryTerms.Count(t =>
+                                        e.Headline.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                                        e.Summary.Contains(t, StringComparison.OrdinalIgnoreCase))
+                                })
+                                .Where(x => x.Score > 0)
+                                .OrderByDescending(x => x.Score)
+                                .ThenByDescending(x => x.Article.EnrichedAt)
+                                .Select(x => x.Article)
+                                .ToList();
+                        }
+                        else
+                        {
+                            matched = new List<EnrichedArticle>();
+                        }
+                    }
+                    else
+                    {
+                        var keywords = GetKeywordsForCategory(categoryName);
+                        if (keywords.Length > 0)
+                        {
+                            var keywordMatches = cleanEnriched
+                                .Select(e => new
+                                {
+                                    Article = e,
+                                    Score = keywords.Count(k =>
+                                        e.Headline.Contains(k, StringComparison.OrdinalIgnoreCase) ||
+                                        e.Summary.Contains(k, StringComparison.OrdinalIgnoreCase))
+                                })
+                                .Where(x => x.Score > 0)
+                                .OrderByDescending(x => x.Score)
+                                .ThenByDescending(x => x.Article.EnrichedAt)
+                                .Select(x => x.Article)
+                                .ToList();
+
+                            // Only pad with recent global verified briefings if category-specific count is very small
+                            if (keywordMatches.Count >= 3)
+                            {
+                                matched = keywordMatches;
+                            }
+                            else
+                            {
+                                var usedUrls = new HashSet<string>(keywordMatches.Select(m => m.Url), StringComparer.OrdinalIgnoreCase);
+                                matched = keywordMatches
+                                    .Concat(cleanEnriched.Where(e => !usedUrls.Contains(e.Url)))
+                                    .ToList();
+                            }
+                        }
+                        else
+                        {
+                            matched = cleanEnriched;
+                        }
+                    }
+
+                    var paged = matched.Skip(offset).Take(context.PageSize).ToList();
+                    if (paged.Count > 0)
+                    {
+                        Console.WriteLine($"[NewsApiService] Using EnrichedArticles fallback for category: {categoryName} (Count: {paged.Count})");
+
+                        var articlesJson = paged.Select((e, idx) => new
+                        {
+                            title = e.Headline,
+                            description = e.Summary,
+                            url = e.Url ?? "",
+                            urlToImage = string.IsNullOrWhiteSpace(e.RefinedImageUrl) ? GetCategoryFallbackImageUrl(categoryName, e.Headline, idx) : e.RefinedImageUrl,
+                            publishedAt = e.EnrichedAt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                            source = new { name = "WorldNewzs Editorial Desk" }
+                        }).ToList();
+
+                        var responseObj = new
+                        {
+                            status = "ok",
+                            totalResults = paged.Count,
+                            articles = articlesJson
+                        };
+
+                        return new NewsApiFetchResult(true, JsonSerializer.Serialize(responseObj), 200);
                     }
                 }
             }
@@ -287,7 +435,7 @@ namespace WorldNewzWebAPI.Services
 
             if (result.Success)
             {
-                var cacheDuration = result.Body.Contains("WorldNewz Archive")
+                var cacheDuration = result.Body.Contains("WorldNewz Archive") || result.Body.Contains("WorldNewzs Editorial Desk")
                     ? TimeSpan.FromMinutes(15)
                     : TimeSpan.FromMinutes(60);
                 _cache.Set(cacheKey, result, cacheDuration);
@@ -373,7 +521,7 @@ namespace WorldNewzWebAPI.Services
 
             var result = new NewsApiFetchResult(true, resultObject.ToJsonString(), 200);
 
-            if (taskNews.Result.Success || taskWorld.Result.Success)
+            if (combinedArticlesList.Count > 0 && (taskNews.Result.Success || taskWorld.Result.Success))
             {
                 _cache.Set(cacheKey, result, TimeSpan.FromMinutes(60));
             }
