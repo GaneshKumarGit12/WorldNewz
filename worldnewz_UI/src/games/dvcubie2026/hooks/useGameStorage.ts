@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SkinId } from "../scene/types";
+import { isSkinId } from "../scene/config";
+import { getStoredFestiveFx, getStoredThemeId, type GameThemeId } from "../themes";
 
 export interface Achievement {
   id: string;
@@ -14,6 +16,7 @@ export interface Skin {
   color: string;
   cost: number;
   unlocked: boolean;
+  badge?: string;
 }
 
 const INITIAL_ACHIEVEMENTS: Achievement[] = [
@@ -26,6 +29,10 @@ const INITIAL_ACHIEVEMENTS: Achievement[] = [
 ];
 
 const INITIAL_SKINS: Skin[] = [
+  { id: "santa", name: "Santa Candy", color: "#dc2626", cost: 0, unlocked: true, badge: "FREE GIFT" },
+  { id: "ny2027", name: "New Year 2027 Gold", color: "#fde047", cost: 0, unlocked: true, badge: "FREE GIFT" },
+  { id: "frost", name: "Frost Crystal", color: "#38bdf8", cost: 150, unlocked: false, badge: "WINTER" },
+  { id: "aurora", name: "Aurora Borealis", color: "#14b8a6", cost: 300, unlocked: false, badge: "2027" },
   { id: "default", name: "Classic Cubie", color: "#fde047", cost: 0, unlocked: true },
   { id: "neon", name: "Neon Cyber", color: "#06b6d4", cost: 100, unlocked: false },
   { id: "gold", name: "Golden Aura", color: "#fbbf24", cost: 250, unlocked: false },
@@ -83,11 +90,31 @@ export function useGameStorage(onToast: (msg: string) => void) {
 
   const [equippedSkin, setEquippedSkin] = useState<SkinId>(() => {
     const saved = localStorage.getItem("dvcubie_equipped_skin");
-    if (saved === "neon" || saved === "gold" || saved === "magma" || saved === "matrix") {
-      return saved;
-    }
-    return "default";
+    return isSkinId(saved) ? saved : "default";
   });
+
+  const [themeId, setThemeIdState] = useState<GameThemeId>(() => getStoredThemeId());
+  const [festiveFxEnabled, setFestiveFxState] = useState<boolean>(() => getStoredFestiveFx());
+
+  const setThemeId = useCallback(
+    (nextTheme: GameThemeId) => {
+      setThemeIdState(nextTheme);
+      localStorage.setItem("dvcubie_theme", nextTheme);
+      const label =
+        nextTheme === "christmas"
+          ? "🎄 Christmas Magic theme active!"
+          : nextTheme === "newyear2027"
+            ? "🎆 New Year 2027 Gala theme active!"
+            : "⚡ Classic V2 Neon theme active!";
+      onToast(label);
+    },
+    [onToast]
+  );
+
+  const setFestiveFxEnabled = useCallback((enabled: boolean) => {
+    setFestiveFxState(enabled);
+    localStorage.setItem("dvcubie_festive_fx", enabled ? "true" : "false");
+  }, []);
 
   const [hideSearch, setHideSearch] = useState<boolean>(
     () => localStorage.getItem("dvcubie_hide_search") !== "false"
@@ -233,8 +260,12 @@ export function useGameStorage(onToast: (msg: string) => void) {
     achievements,
     skins,
     equippedSkin,
+    themeId,
+    festiveFxEnabled,
     hideSearch,
     hideBadges,
+    setThemeId,
+    setFestiveFxEnabled,
     updateHeaderSettings,
     saveHighScoreIfBetter,
     addCoins,

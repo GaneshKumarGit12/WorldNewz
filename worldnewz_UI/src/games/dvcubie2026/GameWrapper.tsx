@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
@@ -16,13 +16,18 @@ import type {
   BoosterType,
   CubeMergedPayload,
   GameCompletedPayload,
+  MilestonePayload,
   SkinId,
   SnakeGrownPayload,
 } from "./scene/types";
-import { KEYFRAMES_CSS, TOKENS, dvcubieTheme } from "./styles";
+import { KEYFRAMES_CSS, TOKENS } from "./styles";
+import { GAME_THEMES, createArcadeMuiTheme } from "./themes";
 import { useGameAudio } from "./hooks/useGameAudio";
 import { useGameStorage, type Skin } from "./hooks/useGameStorage";
 import { useLeaderboard } from "./hooks/useLeaderboard";
+import { FestiveBackdrop } from "./components/FestiveBackdrop";
+import { MilestoneBanner, type MilestoneEvent } from "./components/MilestoneBanner";
+import { ShareModal } from "./components/ShareModal";
 import { HomeScreen } from "./screens/HomeScreen";
 import { TutorialScreen } from "./screens/TutorialScreen";
 import { GameplayHud } from "./screens/GameplayHud";
@@ -73,6 +78,7 @@ const GameWrapper: React.FC = () => {
   const gameRef = useRef<Phaser.Game | null>(null);
   const isStartingRef = useRef<boolean>(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const milestoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const launchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef<boolean>(true);
   const navigate = useNavigate();
@@ -82,6 +88,8 @@ const GameWrapper: React.FC = () => {
   const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
   const [boostCooldown, setBoostCooldown] = useState<number>(100);
   const [showSettingsDialog, setShowSettingsDialog] = useState<boolean>(false);
+  const [showShareModal, setShowShareModal] = useState<boolean>(false);
+  const [milestone, setMilestone] = useState<MilestoneEvent | null>(null);
   const [username, setUsername] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [victoryData, setVictoryData] = useState<VictoryData | null>(null);
@@ -105,6 +113,20 @@ const GameWrapper: React.FC = () => {
   const audio = useGameAudio(currentScreen === "playing");
   const storage = useGameStorage(showToast);
   const { leaderboard, leaderboardLoading, fetchLeaderboard, submitScore } = useLeaderboard();
+
+  const activeTheme = GAME_THEMES[storage.themeId];
+  const dynamicMuiTheme = useMemo(() => createArcadeMuiTheme(storage.themeId), [storage.themeId]);
+
+  const showMilestone = useCallback((event: MilestoneEvent) => {
+    setMilestone(event);
+    if (milestoneTimerRef.current) {
+      clearTimeout(milestoneTimerRef.current);
+    }
+    milestoneTimerRef.current = setTimeout(() => {
+      setMilestone(null);
+      milestoneTimerRef.current = null;
+    }, 2700);
+  }, []);
 
   const dynamicKeywordsData = useKeywords("gaming");
   const combinedKeywords = dynamicKeywordsData
@@ -142,6 +164,10 @@ const GameWrapper: React.FC = () => {
         clearTimeout(toastTimerRef.current);
         toastTimerRef.current = null;
       }
+      if (milestoneTimerRef.current) {
+        clearTimeout(milestoneTimerRef.current);
+        milestoneTimerRef.current = null;
+      }
     };
   }, [destroyPhaserGame]);
 
@@ -171,7 +197,7 @@ const GameWrapper: React.FC = () => {
       width,
       height,
       parent: gameContainerRef.current,
-      backgroundColor: TOKENS.arena,
+      backgroundColor: activeTheme.arenaBgHex,
       scale: {
         mode: Phaser.Scale.RESIZE,
         autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -232,6 +258,11 @@ const GameWrapper: React.FC = () => {
       }
     });
 
+    game.events.on("milestone-reached", (data: MilestonePayload) => {
+      audio.playSound("upgrade");
+      showMilestone(data);
+    });
+
     game.events.on("cube-merged", (data: CubeMergedPayload) => {
       audio.playSound("merge");
       storage.unlockAchievement("first_merge");
@@ -282,7 +313,7 @@ const GameWrapper: React.FC = () => {
       setCurrentScreen("victory");
       destroyPhaserGame();
     });
-  }, [audio, destroyPhaserGame, showToast, storage]);
+  }, [activeTheme.arenaBgHex, audio, destroyPhaserGame, showMilestone, showToast, storage]);
 
   const launchGame = useCallback(() => {
     destroyPhaserGame();
@@ -400,12 +431,41 @@ const GameWrapper: React.FC = () => {
     scene?.setMobileBoost(false);
   }, []);
 
+  const handleToggleFestiveFx = useCallback(
+    (checked: boolean) => {
+      storage.setFestiveFxEnabled(checked);
+      const scene = gameRef.current?.scene.keys.DVCubie2026Scene as DVCubie2026Scene | undefined;
+      scene?.setFestiveFx(checked);
+    },
+    [storage]
+  );
+
+  const shareCardData = useMemo(() => {
+    const isEndScreen = currentScreen === "gameover" || currentScreen === "victory";
+    const unlockedCount = storage.achievements.filter((a) => a.unlocked).length;
+    return {
+      playerName: storage.bestScorerName || storage.getSubmittedName() || "Arena Player",
+      score: isEndScreen ? score : storage.highScore,
+      highScore: storage.highScore,
+      completionTimeMs: isEndScreen
+        ? (victoryData?.completionTimeMs || elapsedTimeMs || storage.bestCompletionTimeMs)
+        : storage.bestCompletionTimeMs,
+      achievementsUnlocked: unlockedCount,
+      achievementsTotal: storage.achievements.length,
+      themeId: storage.themeId,
+      isChampion: Boolean(
+        victoryData?.isPlayer ||
+          (isEndScreen ? score >= 500_000_000 : storage.highScore >= 500_000_000)
+      ),
+    };
+  }, [currentScreen, elapsedTimeMs, score, storage, victoryData]);
+
   return (
-    <ThemeProvider theme={dvcubieTheme}>
+    <ThemeProvider theme={dynamicMuiTheme}>
       <style>{KEYFRAMES_CSS}</style>
       <SEOMeta
-        title="DVCubie2026 - Cubes 2048.io Snake Arena"
-        description="Slide, collect, and merge 3D isometric cubes in DVCubie2026 Snake Arena. Outsmart AI bots, grab boosters, and climb the global leaderboard!"
+        title="DVCubie2026 — Christmas & Happy New Year 2027 Snake Arena"
+        description="Celebrate Christmas & Happy New Year 2027 in DVCubie2026 Snake Arena! Switch festive themes, unlock holiday 3D cube skins, beat 550M speedrun records, and share your score card."
         keywords={combinedKeywords}
         ogType="website"
       />
@@ -415,14 +475,9 @@ const GameWrapper: React.FC = () => {
           position: "fixed",
           inset: 0,
           zIndex: 1300,
-          backgroundColor: TOKENS.page,
-          backgroundImage: `
-            radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.22) 0%, transparent 55%),
-            radial-gradient(circle at 85% 95%, rgba(236, 72, 153, 0.14) 0%, transparent 45%),
-            linear-gradient(rgba(30, 34, 64, 0.28) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(30, 34, 64, 0.28) 1px, transparent 1px)
-          `,
-          backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+          backgroundColor: activeTheme.pageBg,
+          backgroundImage: activeTheme.pageGradient,
+          backgroundSize: "100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px",
           color: TOKENS.textPrimary,
           p: { xs: 0, sm: 2 },
           fontFamily: TOKENS.fontDisplay,
@@ -431,6 +486,7 @@ const GameWrapper: React.FC = () => {
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
+          transition: "background-color 0.35s ease",
         }}
       >
         <Card
@@ -439,13 +495,13 @@ const GameWrapper: React.FC = () => {
             maxWidth: { xs: "100%", sm: "768px", md: "1024px", lg: "1140px" },
             height: { xs: "100vh", sm: "min(860px, 94vh)", lg: "min(900px, 94vh)" },
             maxHeight: "100vh",
-            background: `linear-gradient(165deg, rgba(21, 17, 46, 0.96) 0%, rgba(11, 13, 28, 0.98) 100%)`,
+            background: activeTheme.shellGradient,
             backdropFilter: "blur(20px)",
-            border: { xs: "none", sm: `1.5px solid rgba(168, 85, 247, 0.45)` },
+            border: { xs: "none", sm: `1.5px solid ${activeTheme.borderGlow}` },
             borderRadius: { xs: 0, sm: "24px" },
             boxShadow: {
               xs: "none",
-              sm: "0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px rgba(168, 85, 247, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+              sm: `0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px ${activeTheme.borderGlow}, inset 0 1px 0 rgba(255, 255, 255, 0.08)`,
             },
             display: "flex",
             flexDirection: "column",
@@ -455,6 +511,15 @@ const GameWrapper: React.FC = () => {
             zIndex: 10,
           }}
         >
+          {/* Ambient Festive Decorative Lights & Gentle Snowfall / Gold Starlight */}
+          <FestiveBackdrop
+            themeId={storage.themeId}
+            enabled={storage.festiveFxEnabled}
+            isPlaying={currentScreen === "playing"}
+          />
+
+          {/* Celebratory Milestone Pop Banner */}
+          <MilestoneBanner milestone={milestone} />
           {/* Close / Exit to Site floating button */}
           {currentScreen !== "playing" && (
             <IconButton
@@ -510,11 +575,16 @@ const GameWrapper: React.FC = () => {
 
           {currentScreen === "home" && (
             <HomeScreen
+              themeId={storage.themeId}
               highScore={storage.highScore}
               coins={storage.coins}
               bestCompletionTimeMs={storage.bestCompletionTimeMs}
               topScorer={leaderboard.length > 0 ? leaderboard[0] : null}
               bestScorerName={storage.bestScorerName}
+              onSelectTheme={(nextTheme) => {
+                audio.playSound("click");
+                storage.setThemeId(nextTheme);
+              }}
               onPlay={handlePlayClick}
               onOpenShop={() => {
                 audio.playSound("click");
@@ -535,6 +605,10 @@ const GameWrapper: React.FC = () => {
               onOpenTutorial={() => {
                 audio.playSound("click");
                 setCurrentScreen("tutorial");
+              }}
+              onOpenShare={() => {
+                audio.playSound("click");
+                setShowShareModal(true);
               }}
             />
           )}
@@ -562,9 +636,11 @@ const GameWrapper: React.FC = () => {
               soundEnabled={audio.soundEnabled}
               musicEnabled={audio.musicEnabled}
               vibrationEnabled={audio.vibrationEnabled}
+              festiveFxEnabled={storage.festiveFxEnabled}
               onToggleSound={audio.setSoundEnabled}
               onToggleMusic={audio.setMusicEnabled}
               onToggleVibration={audio.setVibrationEnabled}
+              onToggleFestiveFx={handleToggleFestiveFx}
               onResume={handleResume}
               onRestart={handleRestart}
               onMainMenu={handleBackToGameMenu}
@@ -582,6 +658,10 @@ const GameWrapper: React.FC = () => {
               onSubmitScore={handleSubmitScore}
               onRetry={handlePlayClick}
               onHome={handleBackToGameMenu}
+              onOpenShare={() => {
+                audio.playSound("click");
+                setShowShareModal(true);
+              }}
             />
           )}
 
@@ -597,6 +677,10 @@ const GameWrapper: React.FC = () => {
               onSubmitScore={handleSubmitScore}
               onPlayAgain={handleRestart}
               onHome={handleBackToGameMenu}
+              onOpenShare={() => {
+                audio.playSound("click");
+                setShowShareModal(true);
+              }}
             />
           )}
 
@@ -633,6 +717,10 @@ const GameWrapper: React.FC = () => {
               coins={storage.coins}
               bestCompletionTimeMs={storage.bestCompletionTimeMs}
               achievements={storage.achievements}
+              onOpenShare={() => {
+                audio.playSound("click");
+                setShowShareModal(true);
+              }}
               onBack={() => setCurrentScreen("home")}
             />
           )}
@@ -641,11 +729,25 @@ const GameWrapper: React.FC = () => {
 
       <SettingsDialog
         open={showSettingsDialog}
+        themeId={storage.themeId}
+        festiveFxEnabled={storage.festiveFxEnabled}
         hideSearch={storage.hideSearch}
         hideBadges={storage.hideBadges}
+        onSelectTheme={(nextTheme) => {
+          audio.playSound("click");
+          storage.setThemeId(nextTheme);
+        }}
+        onToggleFestiveFx={handleToggleFestiveFx}
         onToggleSearch={(checked) => storage.updateHeaderSettings(checked, storage.hideBadges)}
         onToggleBadges={(checked) => storage.updateHeaderSettings(storage.hideSearch, checked)}
         onClose={() => setShowSettingsDialog(false)}
+      />
+
+      <ShareModal
+        open={showShareModal}
+        data={shareCardData}
+        onClose={() => setShowShareModal(false)}
+        onToast={showToast}
       />
     </ThemeProvider>
   );

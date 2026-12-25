@@ -27,6 +27,7 @@ interface VictoryScreenProps {
   onSubmitScore: (e: React.FormEvent) => void;
   onPlayAgain: () => void;
   onHome: () => void;
+  onOpenShare: () => void;
 }
 
 export const VictoryScreen: React.FC<VictoryScreenProps> = ({
@@ -40,6 +41,7 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
   onSubmitScore,
   onPlayAgain,
   onHome,
+  onOpenShare,
 }) => {
   const finalCtMs = completionTimeMs || victoryData.completionTimeMs;
 
@@ -217,20 +219,18 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
             id="victory-share-btn"
             variant="outlined"
             startIcon={<ShareIcon />}
-            onClick={() => {
-              const ctLabel = formatCompletionTime(finalCtMs);
-              const text = `I completed the DVCubie2026 Arena with a Champion score of 550M in ${ctLabel}! Play now on WorldNewzs!`;
-              window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
-            }}
+            onClick={onOpenShare}
             sx={{
               borderRadius: "13px",
-              borderColor: "rgba(255,255,255,0.16)",
-              color: "#CBD5E1",
+              borderColor: "rgba(251, 191, 36, 0.45)",
+              bgcolor: "rgba(251, 191, 36, 0.1)",
+              color: "#FEF3C7",
               py: 1.2,
-              fontWeight: 700,
+              fontWeight: 800,
+              "&:hover": { borderColor: "#FDE047", bgcolor: "rgba(251, 191, 36, 0.18)" },
             }}
           >
-            Share Victory
+            🎉 Share 550M Champion Card (FB · X · IG · YT · Pin)
           </Button>
         )}
       </Box>

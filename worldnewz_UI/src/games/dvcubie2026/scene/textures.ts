@@ -21,7 +21,7 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   }
 
   const { size, colors } = getCubeProperties(val, skin);
-  const pad = 8; // Extra bottom/side room for soft drop shadow
+  const pad = 8;
   const canvasW = size + pad;
   const canvasH = size + pad;
   const canvas = document.createElement("canvas");
@@ -33,11 +33,11 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   const cy = canvasH / 2 - 2;
   const r = size * 0.45;
 
-  // Soft isometric ground drop shadow
+  // Soft isometric ground shadow
   ctx.save();
-  ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
   ctx.beginPath();
-  ctx.ellipse(cx, cy + r * 0.92, r * 0.82, r * 0.34, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + r * 0.92, r * 0.84, r * 0.34, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -49,15 +49,24 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   const vLeftBottom = { x: cx - r * 0.866, y: cy + r * 0.5 };
   const vRightBottom = { x: cx + r * 0.866, y: cy + r * 0.5 };
 
-  const topColor = adjustColor(colors.bg, 1.18);
-  const leftColor = adjustColor(colors.bg, 0.92);
-  const rightColor = adjustColor(colors.bg, 0.68);
+  // Directional satin 3D face gradients for polished modern finish
+  const topGrad = ctx.createLinearGradient(vTop.x, vTop.y, vCenter.x, vCenter.y);
+  topGrad.addColorStop(0, adjustColor(colors.bg, 1.28));
+  topGrad.addColorStop(1, adjustColor(colors.bg, 1.06));
 
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.32)";
+  const leftGrad = ctx.createLinearGradient(vLeftTop.x, vLeftTop.y, vBottom.x, vBottom.y);
+  leftGrad.addColorStop(0, adjustColor(colors.bg, 0.96));
+  leftGrad.addColorStop(1, adjustColor(colors.bg, 0.78));
+
+  const rightGrad = ctx.createLinearGradient(vRightTop.x, vRightTop.y, vBottom.x, vBottom.y);
+  rightGrad.addColorStop(0, adjustColor(colors.bg, 0.74));
+  rightGrad.addColorStop(1, adjustColor(colors.bg, 0.56));
+
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.34)";
   ctx.lineWidth = 1.1;
 
   // Top Face
-  ctx.fillStyle = topColor;
+  ctx.fillStyle = topGrad;
   ctx.beginPath();
   ctx.moveTo(vCenter.x, vCenter.y);
   ctx.lineTo(vLeftTop.x, vLeftTop.y);
@@ -68,7 +77,7 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   ctx.stroke();
 
   // Left Face
-  ctx.fillStyle = leftColor;
+  ctx.fillStyle = leftGrad;
   ctx.beginPath();
   ctx.moveTo(vCenter.x, vCenter.y);
   ctx.lineTo(vLeftTop.x, vLeftTop.y);
@@ -79,7 +88,7 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   ctx.stroke();
 
   // Right Face
-  ctx.fillStyle = rightColor;
+  ctx.fillStyle = rightGrad;
   ctx.beginPath();
   ctx.moveTo(vCenter.x, vCenter.y);
   ctx.lineTo(vRightTop.x, vRightTop.y);
@@ -89,8 +98,40 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   ctx.fill();
   ctx.stroke();
 
-  // Glossy Top Highlight
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+  // Subtle festive side-face trim (strictly on lower side faces so top number remains 100% crisp)
+  if (skin === "santa") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo((vLeftTop.x + vCenter.x) / 2, (vLeftTop.y + vCenter.y) / 2);
+    ctx.lineTo((vLeftBottom.x + vBottom.x) / 2, (vLeftBottom.y + vBottom.y) / 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (skin === "ny2027" || skin === "gold") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.65)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(vLeftTop.x + 1, vLeftTop.y + 1);
+    ctx.lineTo(vCenter.x, vCenter.y - 1);
+    ctx.lineTo(vRightTop.x - 1, vRightTop.y + 1);
+    ctx.stroke();
+    ctx.restore();
+  } else if (skin === "frost" || skin === "aurora") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(vLeftTop.x + 1, vLeftTop.y + 1);
+    ctx.lineTo(vTop.x, vTop.y + 1);
+    ctx.lineTo(vRightTop.x - 1, vRightTop.y + 1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Glossy Top Rim Highlight
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(vCenter.x, vCenter.y - 1);
@@ -100,19 +141,27 @@ export function ensureCubeTexture(scene: Phaser.Scene, val: number, skin: SkinId
   ctx.closePath();
   ctx.stroke();
 
-  // Value label on Top Face with crisp outline
+  // Razor-sharp value label on Top Face
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const formattedText = formatCubeValue(val);
   const textLen = formattedText.length;
   const textX = cx;
   const textY = cy - r * 0.36;
-  const fontSize = Math.round(size * (textLen > 3 ? 0.22 : textLen === 3 ? 0.25 : 0.29));
+  const fontSize = Math.round(size * (textLen > 3 ? 0.22 : textLen === 3 ? 0.25 : 0.3));
   ctx.font = `900 ${fontSize}px "Outfit", "Inter", sans-serif`;
 
-  const isLightText = colors.text.toLowerCase() === "#ffffff" || colors.text.toLowerCase() === "#f8fafc";
-  ctx.strokeStyle = isLightText ? "rgba(0, 0, 0, 0.65)" : "rgba(255, 255, 255, 0.45)";
-  ctx.lineWidth = Math.max(2, fontSize * 0.14);
+  const lowerText = colors.text.toLowerCase();
+  const isLightText =
+    lowerText === "#ffffff" ||
+    lowerText === "#f8fafc" ||
+    lowerText === "#fef08a" ||
+    lowerText === "#e0f2fe" ||
+    lowerText === "#6ee7b7" ||
+    lowerText === "#fde047";
+
+  ctx.strokeStyle = isLightText ? "rgba(0, 0, 0, 0.72)" : "rgba(255, 255, 255, 0.55)";
+  ctx.lineWidth = Math.max(2.2, fontSize * 0.15);
   ctx.lineJoin = "round";
   ctx.strokeText(formattedText, textX, textY);
 
@@ -128,7 +177,7 @@ export function generateInitialCubeTextures(scene: Phaser.Scene, skin: SkinId): 
   values.forEach((val) => ensureCubeTexture(scene, val, skin));
 }
 
-export function generateObstacleTextures(scene: Phaser.Scene): void {
+export function generateObstacleTextures(scene: Phaser.Scene, capColor = "#94a3b8"): void {
   if (scene.textures.exists("blocker")) {
     scene.textures.remove("blocker");
   }
@@ -160,8 +209,11 @@ export function generateObstacleTextures(scene: Phaser.Scene): void {
   ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
   ctx.lineWidth = 1.5;
 
-  // Top Face
-  ctx.fillStyle = "#64748b";
+  // Top Face (subtle seasonal tint gradient)
+  const topGrad = ctx.createLinearGradient(vTop.x, vTop.y, vCenter.x, vCenter.y);
+  topGrad.addColorStop(0, capColor);
+  topGrad.addColorStop(1, "#64748b");
+  ctx.fillStyle = topGrad;
   ctx.beginPath();
   ctx.moveTo(vCenter.x, vCenter.y);
   ctx.lineTo(vLeftTop.x, vLeftTop.y);
@@ -172,8 +224,8 @@ export function generateObstacleTextures(scene: Phaser.Scene): void {
   ctx.stroke();
 
   // Top bevel rim
-  ctx.strokeStyle = "rgba(226, 232, 240, 0.3)";
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(vLeftTop.x + 2, vLeftTop.y + 1);
   ctx.lineTo(vTop.x, vTop.y + 2);
@@ -241,19 +293,16 @@ export function generateBoosterTextures(scene: Phaser.Scene): void {
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp luminous outer border
     ctx.strokeStyle = spec.rimColor;
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Subtle specular arc at top edge (away from center text)
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(cx, cy, radius - 3, -Math.PI * 0.78, -Math.PI * 0.22);
     ctx.stroke();
 
-    // High-contrast outlined label
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = '900 18px "Outfit", "Inter", sans-serif';

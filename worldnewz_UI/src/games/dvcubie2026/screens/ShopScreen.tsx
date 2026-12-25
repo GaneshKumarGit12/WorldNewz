@@ -23,11 +23,27 @@ interface ShopScreenProps {
 }
 
 const SKIN_DESCRIPTIONS: Record<SkinId, string> = {
+  santa: "Festive crimson, holly green & snow ivory holiday blocks",
+  ny2027: "Champagne gold, royal indigo & 2027 gala brilliance",
+  frost: "Glacial crystal cyan & winter frosted bevels",
+  aurora: "Northern lights emerald, polar aqua & cosmic violet",
   default: "Original isometric arcade palette",
   neon: "High-contrast cyber neon blocks",
   gold: "Championship gilded finish",
   magma: "Molten volcanic ember tones",
   matrix: "Emerald terminal code aesthetic",
+};
+
+const SKIN_PREVIEW_LABELS: Record<SkinId, string | number> = {
+  santa: 4,
+  ny2027: 2027,
+  frost: 8,
+  aurora: 16,
+  default: 4,
+  neon: 8,
+  gold: 64,
+  magma: 32,
+  matrix: 16,
 };
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
@@ -39,15 +55,15 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   onBack,
 }) => {
   return (
-    <Box sx={{ ...SCREEN_CONTAINER_SX, px: { xs: 1, sm: 2.5 }, py: 1.5, maxWidth: 680, mx: "auto" }}>
+    <Box sx={{ ...SCREEN_CONTAINER_SX, px: { xs: 1, sm: 2.5 }, py: 1.5, maxWidth: 680, mx: "auto", position: "relative", zIndex: 2 }}>
       {/* Header / Coins Balance */}
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={2} pr={5}>
         <Box>
           <Typography variant="h5" sx={{ color: "#FFFFFF", fontWeight: 900 }}>
-            Cubie Skins
+            🎄 Holiday & Cubie Skins
           </Typography>
           <Typography variant="caption" sx={{ color: TOKENS.textSecondary, fontWeight: 600 }}>
-            Unlock & equip custom 3D isometric themes
+            9 premium 3D isometric finishes · 2 Free Holiday Gifts unlocked!
           </Typography>
         </Box>
         <Box
@@ -73,9 +89,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         sx={{
           display: "flex",
           flexDirection: "column",
-          gap: 1.35,
+          gap: 1.25,
           mb: 2,
-          maxHeight: "56vh",
+          maxHeight: "58vh",
           overflowY: "auto",
           flexGrow: 1,
           pr: 0.5,
@@ -83,42 +99,73 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       >
         {skins.map((skin) => {
           const isEquipped = equippedSkin === skin.id;
+          const isLightLabel = skin.id === "default" || skin.id === "gold" || skin.id === "ny2027";
           return (
             <ListItem
               key={skin.id}
               sx={{
                 background: isEquipped
-                  ? "linear-gradient(90deg, rgba(168, 85, 247, 0.2) 0%, rgba(11, 13, 28, 0.85) 100%)"
+                  ? "linear-gradient(90deg, rgba(251, 191, 36, 0.18) 0%, rgba(11, 13, 28, 0.88) 100%)"
                   : "linear-gradient(180deg, rgba(28, 23, 64, 0.55) 0%, rgba(11, 13, 28, 0.85) 100%)",
                 border: isEquipped
-                  ? `1.5px solid ${TOKENS.accent}`
-                  : `1px solid ${TOKENS.borderSubtle}`,
+                  ? `1.5px solid ${TOKENS.best}`
+                  : skin.badge
+                    ? "1px solid rgba(251, 191, 36, 0.28)"
+                    : `1px solid ${TOKENS.borderSubtle}`,
                 borderRadius: "16px",
                 px: 2,
-                py: 1.35,
+                py: 1.25,
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 gap: 1.5,
               }}
             >
-              <Box display="flex" alignItems="center" gap={1.75} minWidth={0}>
+              <Box display="flex" alignItems="center" gap={1.6} minWidth={0}>
                 <IsometricCubeIcon
                   color={skin.color}
-                  label={skin.id === "default" ? 4 : skin.id === "neon" ? 8 : skin.id === "gold" ? 64 : skin.id === "magma" ? 32 : 16}
-                  labelColor={skin.id === "default" || skin.id === "gold" ? "#422006" : "#ffffff"}
+                  label={SKIN_PREVIEW_LABELS[skin.id]}
+                  labelColor={isLightLabel ? "#422006" : "#ffffff"}
                   size={44}
                 />
                 <ListItemText
-                  primary={skin.name}
+                  primary={
+                    <Box display="flex" alignItems="center" gap={0.8} flexWrap="wrap">
+                      <span>{skin.name}</span>
+                      {skin.badge && (
+                        <Box
+                          component="span"
+                          sx={{
+                            px: 0.8,
+                            py: 0.15,
+                            borderRadius: "6px",
+                            fontSize: "0.62rem",
+                            fontWeight: 900,
+                            letterSpacing: "0.04em",
+                            bgcolor:
+                              skin.badge === "FREE GIFT"
+                                ? "rgba(16, 185, 129, 0.22)"
+                                : "rgba(251, 191, 36, 0.2)",
+                            color: skin.badge === "FREE GIFT" ? "#34D399" : "#FDE047",
+                            border:
+                              skin.badge === "FREE GIFT"
+                                ? "1px solid rgba(52, 211, 153, 0.4)"
+                                : "1px solid rgba(253, 224, 71, 0.4)",
+                          }}
+                        >
+                          {skin.badge}
+                        </Box>
+                      )}
+                    </Box>
+                  }
                   secondary={
                     skin.unlocked
                       ? SKIN_DESCRIPTIONS[skin.id]
                       : `${SKIN_DESCRIPTIONS[skin.id]} · ${skin.cost} coins`
                   }
                   slotProps={{
-                    primary: { sx: { fontWeight: 800, color: "#FFFFFF", fontSize: "0.96rem" } },
-                    secondary: { sx: { color: TOKENS.textSecondary, fontSize: "0.76rem" } },
+                    primary: { sx: { fontWeight: 800, color: "#FFFFFF", fontSize: "0.94rem" } },
+                    secondary: { sx: { color: TOKENS.textSecondary, fontSize: "0.74rem" } },
                   }}
                 />
               </Box>

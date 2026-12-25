@@ -13,9 +13,11 @@ interface PauseOverlayProps {
   soundEnabled: boolean;
   musicEnabled: boolean;
   vibrationEnabled: boolean;
+  festiveFxEnabled: boolean;
   onToggleSound: (checked: boolean) => void;
   onToggleMusic: (checked: boolean) => void;
   onToggleVibration: (checked: boolean) => void;
+  onToggleFestiveFx: (checked: boolean) => void;
   onResume: () => void;
   onRestart: () => void;
   onMainMenu: () => void;
@@ -25,9 +27,11 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
   soundEnabled,
   musicEnabled,
   vibrationEnabled,
+  festiveFxEnabled,
   onToggleSound,
   onToggleMusic,
   onToggleVibration,
+  onToggleFestiveFx,
   onResume,
   onRestart,
   onMainMenu,
@@ -177,6 +181,18 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
               />
             }
             label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>📳 Haptic Vibration</Typography>}
+          />
+          <FormControlLabel
+            control={
+              <Switch
+                id="pause-festive-fx-switch"
+                checked={festiveFxEnabled}
+                onChange={(e) => onToggleFestiveFx(e.target.checked)}
+                color="primary"
+                size="small"
+              />
+            }
+            label={<Typography variant="body2" sx={{ color: "#E2E8F0", fontWeight: 600 }}>❄️ Festive Snow & Sparkles</Typography>}
           />
         </Box>
       </Box>

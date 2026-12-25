@@ -157,8 +157,80 @@ const MAGMA_COLORS: Record<number, CubeColorPair> = {
   1024: { bg: "#ffffff", text: "#7f1d1d" },
 };
 
+const SANTA_COLORS: Record<number, CubeColorPair> = {
+  2: { bg: "#f8fafc", text: "#991b1b" }, // Snow ivory with crimson text
+  4: { bg: "#dc2626", text: "#ffffff" }, // Santa red
+  8: { bg: "#15803d", text: "#ffffff" }, // Holly emerald
+  16: { bg: "#f59e0b", text: "#422006" }, // Warm bell gold
+  32: { bg: "#e11d48", text: "#ffffff" }, // Candy rose
+  64: { bg: "#059669", text: "#ffffff" }, // Pine green
+  128: { bg: "#b91c1c", text: "#fef08a" }, // Velvet crimson
+  256: { bg: "#0d9488", text: "#ffffff" }, // Winter spruce
+  512: { bg: "#eab308", text: "#1e1b4b" }, // Star gold
+  1024: { bg: "#be123c", text: "#ffffff" }, // Royal berry
+  2048: { bg: "#fde047", text: "#7f1d1d" }, // Holiday champion gold
+};
+
+const NY2027_COLORS: Record<number, CubeColorPair> = {
+  2: { bg: "#e2e8f0", text: "#1e1b4b" }, // Silver champagne
+  4: { bg: "#fde047", text: "#422006" }, // 2027 bright gold
+  8: { bg: "#f59e0b", text: "#ffffff" }, // Amber sparkle
+  16: { bg: "#7c3aed", text: "#ffffff" }, // Midnight gala violet
+  32: { bg: "#2563eb", text: "#ffffff" }, // Fireworks sapphire
+  64: { bg: "#d97706", text: "#ffffff" }, // Burnished champagne
+  128: { bg: "#9333ea", text: "#fef08a" }, // Royal celebration
+  256: { bg: "#0284c7", text: "#ffffff" }, // Starlight sky
+  512: { bg: "#eab308", text: "#1e1b4b" }, // Pure bullion
+  1024: { bg: "#ec4899", text: "#ffffff" }, // Gala confetti pink
+  2048: { bg: "#fef08a", text: "#312e81" }, // Countdown crown
+};
+
+const FROST_COLORS: Record<number, CubeColorPair> = {
+  2: { bg: "#f0f9ff", text: "#0c4a6e" }, // Snowdrift
+  4: { bg: "#bae6fd", text: "#0c4a6e" }, // Pale ice
+  8: { bg: "#38bdf8", text: "#082f49" }, // Glacier cyan
+  16: { bg: "#0284c7", text: "#ffffff" }, // Deep fjord
+  32: { bg: "#0ea5e9", text: "#ffffff" }, // Crystal sky
+  64: { bg: "#2563eb", text: "#ffffff" }, // Arctic cobalt
+  128: { bg: "#4f46e5", text: "#ffffff" }, // Polar indigo
+  256: { bg: "#06b6d4", text: "#ffffff" }, // Frosted teal
+  512: { bg: "#6366f1", text: "#ffffff" }, // Permafrost violet
+  1024: { bg: "#7dd3fc", text: "#082f49" }, // Diamond ice
+  2048: { bg: "#ffffff", text: "#0369a1" }, // Pure glacier
+};
+
+const AURORA_COLORS: Record<number, CubeColorPair> = {
+  2: { bg: "#6ee7b7", text: "#064e3b" }, // Soft mint aurora
+  4: { bg: "#10b981", text: "#ffffff" }, // Northern emerald
+  8: { bg: "#14b8a6", text: "#ffffff" }, // Borealis teal
+  16: { bg: "#06b6d4", text: "#ffffff" }, // Polar aqua
+  32: { bg: "#3b82f6", text: "#ffffff" }, // Skywave blue
+  64: { bg: "#8b5cf6", text: "#ffffff" }, // Cosmic violet
+  128: { bg: "#a855f7", text: "#ffffff" }, // Radiant purple
+  256: { bg: "#d946ef", text: "#ffffff" }, // Solar magenta
+  512: { bg: "#ec4899", text: "#ffffff" }, // Horizon rose
+  1024: { bg: "#34d399", text: "#022c22" }, // Neon polar green
+  2048: { bg: "#fde047", text: "#312e81" }, // Starburst crown
+};
+
 export function getCubeProperties(value: number, skin: SkinId): CubeVisualProps {
   const size = CUBE_SIZE_MAP[value] || 92;
+
+  if (skin === "santa") {
+    return { size, colors: SANTA_COLORS[value] || { bg: "#991b1b", text: "#fef08a" } };
+  }
+
+  if (skin === "ny2027") {
+    return { size, colors: NY2027_COLORS[value] || { bg: "#312e81", text: "#fde047" } };
+  }
+
+  if (skin === "frost") {
+    return { size, colors: FROST_COLORS[value] || { bg: "#0c4a6e", text: "#e0f2fe" } };
+  }
+
+  if (skin === "aurora") {
+    return { size, colors: AURORA_COLORS[value] || { bg: "#4c1d95", text: "#6ee7b7" } };
+  }
 
   if (skin === "neon") {
     return { size, colors: NEON_COLORS[value] || { bg: "#0f172a", text: "#00ffff" } };
@@ -188,5 +260,15 @@ export function getCubeTextureKey(skin: SkinId, value: number): string {
 }
 
 export function isSkinId(value: string | null): value is SkinId {
-  return value === "default" || value === "neon" || value === "gold" || value === "magma" || value === "matrix";
+  return (
+    value === "default" ||
+    value === "neon" ||
+    value === "gold" ||
+    value === "magma" ||
+    value === "matrix" ||
+    value === "santa" ||
+    value === "ny2027" ||
+    value === "frost" ||
+    value === "aurora"
+  );
 }

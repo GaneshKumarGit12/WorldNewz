@@ -9,6 +9,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import ShareRoundedIcon from "@mui/icons-material/ShareRounded";
 import type { Achievement } from "../hooks/useGameStorage";
 import { GLASS_PANEL_SX, OUTLINED_BACK_BTN_SX, SCREEN_CONTAINER_SX, TOKENS } from "../styles";
 import { formatCompletionTime, formatCubeValue } from "../utils/format";
@@ -18,6 +19,7 @@ interface ProfileScreenProps {
   coins: number;
   bestCompletionTimeMs: number | null;
   achievements: Achievement[];
+  onOpenShare: () => void;
   onBack: () => void;
 }
 
@@ -26,6 +28,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   coins,
   bestCompletionTimeMs,
   achievements,
+  onOpenShare,
   onBack,
 }) => {
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
@@ -153,9 +156,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         ))}
       </List>
 
-      <Button id="profile-back-btn" onClick={onBack} variant="outlined" fullWidth sx={OUTLINED_BACK_BTN_SX}>
-        Back to Menu
-      </Button>
+      <Box display="flex" gap={1.2}>
+        <Button
+          id="profile-share-btn"
+          onClick={onOpenShare}
+          variant="contained"
+          startIcon={<ShareRoundedIcon />}
+          sx={{
+            flex: 1,
+            borderRadius: "13px",
+            background: "linear-gradient(135deg, #EC4899, #A855F7)",
+            color: "#FFFFFF",
+            py: 1.25,
+            fontWeight: 800,
+          }}
+        >
+          Share Stats Card
+        </Button>
+        <Button id="profile-back-btn" onClick={onBack} variant="outlined" sx={{ ...OUTLINED_BACK_BTN_SX, flex: 1 }}>
+          Back to Menu
+        </Button>
+      </Box>
     </Box>
   );
 };

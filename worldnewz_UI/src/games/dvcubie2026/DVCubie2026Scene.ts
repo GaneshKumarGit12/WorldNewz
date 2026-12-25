@@ -31,6 +31,22 @@ import {
 } from "./scene/collisions";
 import { ArenaMinimap } from "./scene/minimap";
 import type { SkinId, Snake } from "./scene/types";
+import { GAME_THEMES, getStoredFestiveFx, getStoredThemeId, type GameThemeSpec } from "./themes";
+
+interface AmbientMote {
+  x: number;
+  y: number;
+  vy: number;
+  vx: number;
+  radius: number;
+  alpha: number;
+}
+
+const MILESTONES: Array<{ threshold: number; title: string; subtitle: string }> = [
+  { threshold: 128, title: "❄️ 128 Milestone!", subtitle: "Heating up the festive arena!" },
+  { threshold: 1024, title: "✨ 1K Arena Legend!", subtitle: "Holiday streak unlocked — keep merging!" },
+  { threshold: 1_048_576, title: "🎆 1M Mega Cube!", subtitle: "Happy New Year 2027 powerhouse!" },
+];
 
 interface KeyboardControls {
   up: Phaser.Input.Keyboard.Key;
@@ -56,6 +72,11 @@ export default class DVCubie2026Scene extends Phaser.Scene {
   private isGameOver = false;
   private nextCubeVal = 2;
   private equippedSkin: SkinId = "default";
+  private activeTheme: GameThemeSpec = GAME_THEMES.christmas;
+  private festiveFxEnabled = true;
+  private ambientGfx?: Phaser.GameObjects.Graphics;
+  private ambientMotes: AmbientMote[] = [];
+  private reachedMilestones = new Set<number>();
   private runStartPerfMs = 0;
   private pausedTotalMs = 0;
   private pauseStartPerfMs: number | null = null;
@@ -90,18 +111,21 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     this.lastEmittedBoosterDeciSec = -1;
     this.lastEmittedElapsedDeciSec = -1;
 
-    // Cache equipped skin once per round (never read localStorage inside update loop!)
+    // Cache equipped skin, theme & festive FX flag once per round (zero localStorage reads in update loop!)
     const storedSkin = localStorage.getItem("dvcubie_equipped_skin");
     this.equippedSkin = isSkinId(storedSkin) ? storedSkin : "default";
+    this.activeTheme = GAME_THEMES[getStoredThemeId()];
+    this.festiveFxEnabled = getStoredFestiveFx();
+    this.reachedMilestones = new Set<number>();
 
-    this.cameras.main.setBackgroundColor(ARENA_CONFIG.arenaBgHex);
+    this.cameras.main.setBackgroundColor(this.activeTheme.arenaBgHex);
     this.physics.world.setBounds(0, 0, ARENA_CONFIG.mapWidth, ARENA_CONFIG.mapHeight);
     this.cameras.main.setBounds(0, 0, ARENA_CONFIG.mapWidth, ARENA_CONFIG.mapHeight);
 
-    // Draw V2 arena floor grid with major-intersection depth dots
+    // Draw theme-matched arena floor grid with major-intersection depth dots
     const gridGfx = this.add.graphics();
     gridGfx.setDepth(-1000);
-    gridGfx.lineStyle(1, ARENA_CONFIG.gridLineColor, ARENA_CONFIG.gridLineAlpha);
+    gridGfx.lineStyle(1, this.activeTheme.gridLineColor, this.activeTheme.gridLineAlpha);
     for (let x = 0; x <= ARENA_CONFIG.mapWidth; x += ARENA_CONFIG.gridStep) {
       gridGfx.lineBetween(x, 0, x, ARENA_CONFIG.mapHeight);
     }
@@ -111,7 +135,7 @@ export default class DVCubie2026Scene extends Phaser.Scene {
 
     // Major-grid node markers every 320px for spatial speed feedback
     const majorStep = ARENA_CONFIG.gridStep * 4;
-    gridGfx.fillStyle(ARENA_CONFIG.accentColor, 0.22);
+    gridGfx.fillStyle(this.activeTheme.accentColor, 0.24);
     for (let x = majorStep; x < ARENA_CONFIG.mapWidth; x += majorStep) {
       for (let y = majorStep; y < ARENA_CONFIG.mapHeight; y += majorStep) {
         gridGfx.fillCircle(x, y, 3);
@@ -119,14 +143,17 @@ export default class DVCubie2026Scene extends Phaser.Scene {
     }
 
     // Crisp glowing arena outer boundary
-    gridGfx.lineStyle(8, ARENA_CONFIG.accentColor, 0.14);
+    gridGfx.lineStyle(8, this.activeTheme.accentColor, 0.14);
     gridGfx.strokeRect(4, 4, ARENA_CONFIG.mapWidth - 8, ARENA_CONFIG.mapHeight - 8);
-    gridGfx.lineStyle(2.5, ARENA_CONFIG.accentColor, 0.6);
+    gridGfx.lineStyle(2.5, this.activeTheme.accentColor, 0.65);
     gridGfx.strokeRect(2, 2, ARENA_CONFIG.mapWidth - 4, ARENA_CONFIG.mapHeight - 4);
+
+    // Subtle camera-fixed ambient snowfall / gold starlight strictly BEHIND all cubes (depth -500)
+    this.initAmbientMotes();
 
     // Dynamic textures
     generateInitialCubeTextures(this, this.equippedSkin);
-    generateObstacleTextures(this);
+    generateObstacleTextures(this, this.activeTheme.obstacleCapColor);
     generateBoosterTextures(this);
 
     // Physics groups
@@ -276,6 +303,11 @@ export default class DVCubie2026Scene extends Phaser.Scene {
       this.minimap.destroy();
       this.minimap = undefined;
     }
+    if (this.ambientGfx) {
+      this.ambientGfx.destroy();
+      this.ambientGfx = undefined;
+    }
+    this.ambientMotes = [];
     if (this.playerSnake) {
       cleanupSnakeVisualsAndPhysics(this, this.playerSnake);
     }
@@ -360,7 +392,8 @@ export default class DVCubie2026Scene extends Phaser.Scene {
       spawnSingleBooster(this.boosterGroup);
     }
 
-    // 8. Render camera-fixed radar minimap
+    // 8. Render camera-fixed radar minimap & subtle background festive motes
+    this.updateAmbientMotes(dt);
     this.minimap?.render(
       time,
       this.playerSnake,
@@ -372,6 +405,64 @@ export default class DVCubie2026Scene extends Phaser.Scene {
 
   public setMobileBoost(active: boolean): void {
     this.mobileBoostActive = active;
+  }
+
+  public setFestiveFx(enabled: boolean): void {
+    this.festiveFxEnabled = enabled;
+    if (!enabled && this.ambientGfx) {
+      this.ambientGfx.clear();
+    }
+  }
+
+  private initAmbientMotes(): void {
+    this.ambientGfx = this.add.graphics();
+    this.ambientGfx.setScrollFactor(0);
+    this.ambientGfx.setDepth(-500);
+    this.ambientMotes = [];
+
+    if (this.activeTheme.ambientMode === "none") return;
+
+    const w = Math.max(400, this.scale.width);
+    const h = Math.max(400, this.scale.height);
+    for (let i = 0; i < 24; i++) {
+      this.ambientMotes.push({
+        x: Phaser.Math.FloatBetween(0, w),
+        y: Phaser.Math.FloatBetween(0, h),
+        vy: Phaser.Math.FloatBetween(14, 34),
+        vx: Phaser.Math.FloatBetween(-8, 12),
+        radius: Phaser.Math.FloatBetween(1.4, 2.8),
+        alpha: Phaser.Math.FloatBetween(0.16, 0.3),
+      });
+    }
+  }
+
+  private updateAmbientMotes(dt: number): void {
+    if (!this.ambientGfx) return;
+    if (!this.festiveFxEnabled || this.activeTheme.ambientMode === "none" || this.ambientMotes.length === 0) {
+      this.ambientGfx.clear();
+      return;
+    }
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const g = this.ambientGfx;
+    g.clear();
+
+    const color = this.activeTheme.ambientParticleHex;
+    for (let i = 0; i < this.ambientMotes.length; i++) {
+      const m = this.ambientMotes[i];
+      m.y += m.vy * dt;
+      m.x += m.vx * dt;
+      if (m.y > h + 6) {
+        m.y = -6;
+        m.x = Phaser.Math.FloatBetween(0, w);
+      }
+      if (m.x < -6) m.x = w + 6;
+      if (m.x > w + 6) m.x = -6;
+
+      g.fillStyle(color, m.alpha);
+      g.fillCircle(m.x, m.y, m.radius);
+    }
   }
 
   private updatePlayerMovement(dt: number): void {
@@ -516,6 +607,19 @@ export default class DVCubie2026Scene extends Phaser.Scene {
       this.game.events.emit("score-changed", newVal);
       this.game.events.emit("cube-merged", { scoreAwarded: newVal, mergedValue: newVal });
       this.game.events.emit("coin-earned", 1);
+
+      // Trigger celebratory milestone banners once per run
+      for (const m of MILESTONES) {
+        if (newVal >= m.threshold && !this.reachedMilestones.has(m.threshold)) {
+          this.reachedMilestones.add(m.threshold);
+          this.game.events.emit("milestone-reached", {
+            value: m.threshold,
+            title: m.title,
+            subtitle: m.subtitle,
+          });
+          break;
+        }
+      }
     }
 
     this.updateArenaRankings();

@@ -22,7 +22,10 @@ This document is the canonical architecture, rules, and maintenance guide for **
 - **`scene/collisions.ts`**: Guarded PVP head-to-head and head-to-body resolution (respecting spawn shields), food & booster pickups (with immediate post-booster cascade merge), and lightweight tweened merge particles.
 - **`scene/minimap.ts`**: Camera-fixed bottom-left live Arena Minimap (`setScrollFactor(0)`, responsive on Phaser resize).
 - **`GameWrapper.tsx`**: Top-level React container coordinating hooks, font readiness (`Outfit`), Phaser lifecycle, and screen routing.
-- **`styles.ts`**: Shared navy & purple arcade design tokens and reusable MUI `sx` presets.
+- **`themes.ts`**: 3 switchable themes (`christmas` default, `newyear2027`, `classic`) + dynamic scoped MUI theme generator (`createArcadeMuiTheme`) ensuring `Outfit` typography across all screens.
+- **`components/`**: `IsometricCubeIcon.tsx` (3D cube emblem/shop previews), `FestiveBackdrop.tsx` (GPU-accelerated fairy lights, snowfall & gold starlight), `MilestoneBanner.tsx` (128 / 1K / 1M celebration popups), `ShareModal.tsx` (unified 5-platform Social Share Hub for Facebook, Twitter/X, Pinterest, Instagram, YouTube).
+- **`utils/scoreCard.ts`**: 1200×630 HTML5 Canvas HD Festive Score Card PNG generator + share caption builder.
+- **`styles.ts`**: Shared arcade design tokens, animations, and reusable MUI `sx` presets.
 - **`utils/format.ts`**: `formatCubeValue` (`K` / `M` formatting).
 - **`hooks/useGameAudio.ts`**: Single reused `AudioContext` SFX synthesizer + ambient music loop with live ref-backed mute/vibration toggles.
 - **`hooks/useGameStorage.ts`**: Typed persistence for all 12 preserved `localStorage` keys (never overwrites header preferences on unmount).
@@ -39,10 +42,10 @@ This document is the canonical architecture, rules, and maintenance guide for **
 
 - **Public Route**: `/games/dvcubie2026`
 - **LocalStorage Keys**:
-  `dvcubie_sound`, `dvcubie_music`, `dvcubie_vibration`, `dvcubie_coins`, `dvcubie_unlocked_skins`, `dvcubie_equipped_skin`, `dvcubie_tutorial_played`, `dvcubie_submitted_name`, `dvcubie_hide_search`, `dvcubie_hide_badges`, `dvcubie2026_highscore`, `dvcubie2026_best_ct_ms`, `dvcubie2026_achievements`
+  `dvcubie_sound`, `dvcubie_music`, `dvcubie_vibration`, `dvcubie_coins`, `dvcubie_unlocked_skins`, `dvcubie_equipped_skin`, `dvcubie_tutorial_played`, `dvcubie_submitted_name`, `dvcubie_hide_search`, `dvcubie_hide_badges`, `dvcubie_theme`, `dvcubie_festive_fx`, `dvcubie2026_highscore`, `dvcubie2026_best_ct_ms`, `dvcubie2026_best_name`, `dvcubie2026_achievements`
 - **API & SignalR**: `GET /game/leaderboard` (returns `completionTimeMs` & sorts ties by fastest CT), `POST /game/score` (`{ username, points, completionTimeMs? }`), hub `/hubs/leaderboard`, event `UpdateLeaderboard`
 - **Window Event**: `dvcubie-settings-changed`
-- **Phaser Events**: `score-changed`, `elapsed-time-changed`, `boost-cooldown-changed`, `toast-alert`, `next-cube-changed`, `arena-rankings-updated`, `booster-activated`, `booster-tick`, `booster-deactivated`, `coin-earned`, `cube-merged`, `snake-grown`, `game-over`, `game-completed`
+- **Phaser Events**: `score-changed`, `elapsed-time-changed`, `boost-cooldown-changed`, `toast-alert`, `next-cube-changed`, `arena-rankings-updated`, `booster-activated`, `booster-tick`, `booster-deactivated`, `coin-earned`, `cube-merged`, `snake-grown`, `milestone-reached`, `game-over`, `game-completed`
 
 ---
 

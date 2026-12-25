@@ -19,6 +19,7 @@ interface GameOverScreenProps {
   onSubmitScore: (e: React.FormEvent) => void;
   onRetry: () => void;
   onHome: () => void;
+  onOpenShare: () => void;
 }
 
 export const GameOverScreen: React.FC<GameOverScreenProps> = ({
@@ -31,6 +32,7 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
   onSubmitScore,
   onRetry,
   onHome,
+  onOpenShare,
 }) => {
   return (
     <Box
@@ -172,20 +174,18 @@ export const GameOverScreen: React.FC<GameOverScreenProps> = ({
           id="gameover-share-btn"
           variant="outlined"
           startIcon={<ShareIcon />}
-          onClick={() => {
-            const ctLabel = formatCompletionTime(completionTimeMs);
-            const text = `I merged my way to ${formatCubeValue(score)} (CT: ${ctLabel}) in DVCubie2026 Snake Arena! Can you beat me? Play now on WorldNewzs!`;
-            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
-          }}
+          onClick={onOpenShare}
           sx={{
             borderRadius: "13px",
-            borderColor: "rgba(255,255,255,0.16)",
-            color: "#CBD5E1",
+            borderColor: "rgba(251, 191, 36, 0.35)",
+            bgcolor: "rgba(251, 191, 36, 0.08)",
+            color: "#FEF3C7",
             py: 1.2,
-            fontWeight: 700,
+            fontWeight: 800,
+            "&:hover": { borderColor: "#FBBF24", bgcolor: "rgba(251, 191, 36, 0.16)" },
           }}
         >
-          Share Score
+          Share Score Card (FB · X · IG · YT · Pin)
         </Button>
       </Box>
     </Box>

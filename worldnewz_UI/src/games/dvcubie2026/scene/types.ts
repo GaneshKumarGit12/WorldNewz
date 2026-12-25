@@ -2,7 +2,16 @@ import type Phaser from "phaser";
 
 export type BoosterType = "1X" | "2X" | "/1" | "/2";
 
-export type SkinId = "default" | "neon" | "gold" | "magma" | "matrix";
+export type SkinId =
+  | "default"
+  | "neon"
+  | "gold"
+  | "magma"
+  | "matrix"
+  | "santa"
+  | "ny2027"
+  | "frost"
+  | "aurora";
 
 export interface CubeColorPair {
   bg: string;
@@ -71,4 +80,10 @@ export interface GameCompletedPayload {
 
 export interface SnakeGrownPayload {
   tailLength: number;
+}
+
+export interface MilestonePayload {
+  value: number;
+  title: string;
+  subtitle: string;
 }

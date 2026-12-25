@@ -124,8 +124,28 @@ export const KEYFRAMES_CSS = `
   50% { transform: translateY(-4px); }
 }
 @keyframes dvcubiePulseRing {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.35), 0 10px 28px rgba(245, 124, 0, 0.42); }
-  50% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0), 0 12px 34px rgba(245, 124, 0, 0.58); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35), 0 10px 28px rgba(245, 124, 0, 0.42); }
+  50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0), 0 12px 34px rgba(245, 124, 0, 0.58); }
+}
+@keyframes dvcubieSnowFall {
+  0% { transform: translate3d(0, -10%, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.78; }
+  88% { opacity: 0.65; }
+  100% { transform: translate3d(24px, 110vh, 0) rotate(180deg); opacity: 0; }
+}
+@keyframes dvcubieTwinkle {
+  0%, 100% { opacity: 0.52; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+@keyframes dvcubieMilestonePop {
+  0% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); }
+  14% { opacity: 1; transform: translate(-50%, 0px) scale(1.03); }
+  22% { transform: translate(-50%, 0px) scale(1); }
+  85% { opacity: 1; transform: translate(-50%, 0px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -12px) scale(0.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dvcubie-festive-anim { animation: none !important; }
 }
 `;
 
