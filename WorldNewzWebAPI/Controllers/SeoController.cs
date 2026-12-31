@@ -22,35 +22,7 @@ namespace WorldNewzWebAPI.Controllers
             _db = db;
         }
 
-        private string GenerateSlug(string title)
-        {
-            if (string.IsNullOrWhiteSpace(title)) return "article";
-
-            var sb = new StringBuilder();
-            bool lastWasDash = false;
-            foreach (char c in title)
-            {
-                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
-                {
-                    sb.Append(char.ToLowerInvariant(c));
-                    lastWasDash = false;
-                }
-                else if (!lastWasDash && sb.Length > 0)
-                {
-                    sb.Append('-');
-                    lastWasDash = true;
-                }
-            }
-
-            var slug = sb.ToString().Trim('-');
-            if (slug.Length > 60)
-            {
-                var sliced = slug.Substring(0, 60);
-                var lastDash = sliced.LastIndexOf('-');
-                slug = (lastDash > 30 ? sliced.Substring(0, lastDash) : sliced).Trim('-');
-            }
-            return string.IsNullOrEmpty(slug) ? "article" : slug;
-        }
+        private string GenerateSlug(string title) => WorldNewzWebAPI.Services.SlugHelper.GenerateSlug(title);
 
         [HttpGet("sitemap.xml")]
         [ResponseCache(Duration = 3600)]
@@ -149,21 +121,22 @@ namespace WorldNewzWebAPI.Controllers
   </url>");
                 }
 
-                // Supplement with verified EnrichedArticles when NewsArticles has few/no rows
+                // Supplement with verified active/evergreen EnrichedArticles when NewsArticles has few/no rows
                 if (articles.Count < 25)
                 {
                     var enriched = await _db.EnrichedArticles
                         .AsNoTracking()
+                        .Where(e => e.RetentionTier != "expired")
                         .OrderByDescending(e => e.EnrichedAt)
                         .Take(150)
-                        .Select(e => new { e.Headline, e.EnrichedAt })
+                        .Select(e => new { e.Headline, e.Slug, e.EnrichedAt })
                         .ToListAsync();
 
                     foreach (var e in enriched)
                     {
                         if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
                             continue;
-                        var slug = GenerateSlug(e.Headline);
+                        var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
                         var url = $"{siteUrl}/article/{slug}";
                         if (!seenUrls.Add(url)) continue;
                         var lastMod = e.EnrichedAt.ToString("yyyy-MM-dd");
@@ -236,17 +209,17 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     var enrichedNews = await _db.EnrichedArticles
                         .AsNoTracking()
-                        .Where(e => e.EnrichedAt >= cutoff)
+                        .Where(e => e.EnrichedAt >= cutoff && e.RetentionTier != "expired")
                         .OrderByDescending(e => e.EnrichedAt)
                         .Take(100)
-                        .Select(e => new { e.Headline, e.EnrichedAt })
+                        .Select(e => new { e.Headline, e.Slug, e.EnrichedAt })
                         .ToListAsync();
 
                     foreach (var e in enrichedNews)
                     {
                         if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
                             continue;
-                        var slug = GenerateSlug(e.Headline);
+                        var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
                         var url = $"{siteUrl}/article/{slug}";
                         if (!seenNewsUrls.Add(url)) continue;
                         var pubDate = e.EnrichedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss+00:00");

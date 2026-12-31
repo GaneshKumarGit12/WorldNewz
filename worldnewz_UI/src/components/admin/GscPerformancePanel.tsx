@@ -129,9 +129,29 @@ interface KeywordCoverageRow {
   status?: "Fresh Today" | "Evergreen" | "Stale";
 }
 
+interface ArticleLifecycleSummary {
+  policy?: {
+    compactDays: number;
+    retentionDays: number;
+    evergreenMinViews: number;
+    deleteGraceDaysAfterExpire: number;
+  };
+  counts?: {
+    total: number;
+    hot: number;
+    warm: number;
+    evergreen: number;
+    expired: number;
+    compacted: number;
+    withFullContent: number;
+    pendingSlugBackfill: number;
+  };
+}
+
 interface SeoDataPayload {
   gsc?: GscReport;
   keywordsCoverage?: KeywordCoverageRow[];
+  lifecycle?: ArticleLifecycleSummary;
   metadataAudit?: {
     enrichedTotal: number;
     missingSummary: number;
@@ -149,6 +169,9 @@ interface Props {
   formatDateTime: (s?: string) => string;
   onRefreshKeywords?: () => void;
   refreshingKeywords?: boolean;
+  onRunLifecycle?: (dryRun: boolean) => void;
+  lifecycleBusy?: boolean;
+  lifecycleNotice?: string | null;
 }
 
 const METRIC_COLORS = {
@@ -299,6 +322,9 @@ export const GscPerformancePanel: React.FC<Props> = ({
   formatDateTime,
   onRefreshKeywords,
   refreshingKeywords = false,
+  onRunLifecycle,
+  lifecycleBusy = false,
+  lifecycleNotice = null,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
@@ -1566,6 +1592,83 @@ export const GscPerformancePanel: React.FC<Props> = ({
           </Box>
         )}
       </Card>
+
+      {/* ============ ARTICLE ARCHIVE & STORAGE LIFECYCLE CARD (30d Compaction / 90d Retention) ============ */}
+      {seoData.lifecycle?.counts && (
+        <Card sx={{ borderRadius: 2.5 }}>
+          <CardContent sx={{ p: 2.5 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2 }}>
+              <Box>
+                <Typography variant="h6">Article Archive &amp; Storage Lifecycle</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Policy: {seoData.lifecycle.policy?.compactDays ?? 30}d full-text retention → compact `FullContent` ·{" "}
+                  {seoData.lifecycle.policy?.retentionDays ?? 90}d non-evergreen expiration (HTTP 410) · Auto-evergreen at{" "}
+                  {seoData.lifecycle.policy?.evergreenMinViews ?? 5}+ views or Shopping/Deals
+                </Typography>
+              </Box>
+              {onRunLifecycle && (
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                  <Button
+                    id="lifecycle-dry-run-btn"
+                    size="small"
+                    variant="outlined"
+                    disabled={lifecycleBusy}
+                    onClick={() => onRunLifecycle(true)}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    {lifecycleBusy ? "Running..." : "Preview (Dry Run)"}
+                  </Button>
+                  <Button
+                    id="lifecycle-run-btn"
+                    size="small"
+                    variant="contained"
+                    disabled={lifecycleBusy}
+                    onClick={() => onRunLifecycle(false)}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    {lifecycleBusy ? "Running..." : "Run Lifecycle Now"}
+                  </Button>
+                </Box>
+              )}
+            </Box>
+
+            {lifecycleNotice && (
+              <Alert severity="info" variant="outlined" sx={{ mb: 2, borderRadius: 2 }}>
+                {lifecycleNotice}
+              </Alert>
+            )}
+
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)", md: "repeat(6, 1fr)" }, gap: 1.5 }}>
+              {[
+                { label: "Hot (0–3d)", val: seoData.lifecycle.counts.hot, color: "primary.main" },
+                { label: "Warm (4–30d)", val: seoData.lifecycle.counts.warm, color: "info.main" },
+                { label: "Evergreen", val: seoData.lifecycle.counts.evergreen, color: "success.main" },
+                { label: "Compacted", val: seoData.lifecycle.counts.compacted, color: "text.primary" },
+                { label: "Expired (410)", val: seoData.lifecycle.counts.expired, color: "warning.main" },
+                { label: "Pending Slugs", val: seoData.lifecycle.counts.pendingSlugBackfill, color: seoData.lifecycle.counts.pendingSlugBackfill > 0 ? "warning.main" : "success.main" },
+              ].map((stat) => (
+                <Box
+                  key={stat.label}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    textAlign: "center",
+                  }}
+                >
+                  <Typography variant="h6" sx={{ fontWeight: 800, color: stat.color }}>
+                    {Number(stat.val || 0).toLocaleString()}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    {stat.label}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
+          </CardContent>
+        </Card>
+      )}
     </Box>
   );
 };

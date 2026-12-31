@@ -1734,15 +1734,39 @@ export default async function handler(req, res) {
       ${buildInternalLinkHub()}
     `;
   }
-  // Case E: Single Article (lookup real backend match first, then fallbackNews, never silently serve unrelated article)
+  // Case E: Single Article — DB-first indexed Slug lookup (fast, zero API quota), then live search fallback
   else if (id) {
     const safeId = String(id).replace(/[^a-zA-Z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
     const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'has', 'have', 'its', 'are', 'was', 'were', 'but', 'not', 'how', 'why', 'what', 'who', 'all', 'new', 'can', 'will', 'over', 'after', 'more', 'than', 'you', 'your', 'our', 'about', 'out', 'now']);
     const words = safeId.toLowerCase().split('-').filter(w => w.length > 2 && !stopWords.has(w));
     let article = fallbackNews.find(a => a.id === safeId || toArticleSlug(a.title || a.headline) === safeId) || null;
     let backendRespondedOk = false;
+    let articleExpired = false;
 
+    // 1. Primary path: Fast indexed DB lookup via GET /api/news/article/{slug} (0 external News API calls!)
     if (!article && safeId) {
+      try {
+        const dbController = new AbortController();
+        const dbTimeout = setTimeout(() => dbController.abort(), 2500);
+        const dbRes = await fetch(
+          `https://worldnewz.onrender.com/api/news/article/${encodeURIComponent(safeId)}`,
+          { signal: dbController.signal }
+        );
+        clearTimeout(dbTimeout);
+        if (dbRes.ok) {
+          backendRespondedOk = true;
+          article = await dbRes.json();
+        } else if (dbRes.status === 410) {
+          backendRespondedOk = true;
+          articleExpired = true;
+        }
+      } catch {
+        // Fall through cleanly to search fallback
+      }
+    }
+
+    // 2. Fallback path: Live news search (for brand-new articles not yet slug-backfilled)
+    if (!article && !articleExpired && safeId) {
       try {
         const query = words.slice(0, 8).join(' ') || safeId.replace(/-/g, ' ');
         const controller = new AbortController();
@@ -1874,7 +1898,11 @@ export default async function handler(req, res) {
       description = 'Explore verified breaking news, latest updates, and analytical reporting across global categories on WorldNewzs.';
       canonical = `https://worldnewzs.in/article/${safeId}`;
       robotsMeta = 'noindex, follow';
-      if (backendRespondedOk) {
+      if (articleExpired) {
+        // Explicitly retired after Day 90 retention window -> HTTP 410 Gone (faster clean removal from Google)
+        httpStatus = 410;
+        cacheControl = 'public, max-age=86400';
+      } else if (backendRespondedOk) {
         // Backend explicitly confirmed no matching article exists -> return HTTP 404 to prevent soft-404 / GSC crawl waste
         httpStatus = 404;
         cacheControl = 'public, max-age=300';

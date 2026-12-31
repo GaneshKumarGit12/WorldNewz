@@ -120,6 +120,20 @@ namespace WorldNewzWebAPI.Services
                         // Dynamically refine the news text immediately using the TextRefinementService
                         var newCache = await _textRefinementService.RefineAndEnrichNewsAsync(dto.Title, dto.Description, dto.Category, dto.Url);
                         newCache.Verified = dto.Verified;
+                        var retentionDays = int.TryParse(Environment.GetEnvironmentVariable("ARTICLE_RETENTION_DAYS"), out var rd) ? Math.Clamp(rd, 30, 730) : 90;
+                        newCache.Slug = SlugHelper.GenerateSlug(newCache.Headline);
+                        newCache.Category = dto.Category;
+                        newCache.PublishedAt = dto.PublishedAt?.ToUniversalTime() ?? DateTime.UtcNow;
+                        if (SlugHelper.IsDealOrShoppingContent(newCache.Headline, newCache.Category, newCache.Summary))
+                        {
+                            newCache.RetentionTier = "evergreen";
+                            newCache.ExpiresAtUtc = null;
+                        }
+                        else
+                        {
+                            newCache.RetentionTier = "hot";
+                            newCache.ExpiresAtUtc = DateTime.UtcNow.AddDays(retentionDays);
+                        }
 
                         dto.Title = newCache.Headline;
                         dto.Description = newCache.Summary;
@@ -546,12 +560,34 @@ Return a JSON object with the following schema (DO NOT include any markdown bloc
                                 cached.Context = enriched.Context;
                                 cached.SocialMediaHook = enriched.SocialMediaHook;
                                 cached.FullContent = enriched.FullContent;
+                                cached.FullContentCompactedAtUtc = null;
                                 cached.EnrichedAt = DateTime.UtcNow;
+                                if (string.IsNullOrWhiteSpace(cached.Slug))
+                                    cached.Slug = SlugHelper.GenerateSlug(cached.Headline);
+                                if (string.IsNullOrWhiteSpace(cached.Category))
+                                    cached.Category = cat.Name;
+                                cached.PublishedAt ??= art.PublishedAt?.ToUniversalTime() ?? DateTime.UtcNow;
+                                if (cached.RetentionTier == "expired")
+                                    cached.RetentionTier = "hot";
                                 _db.EnrichedArticles.Update(cached);
                             }
                             else
                             {
+                                var retentionDays = int.TryParse(Environment.GetEnvironmentVariable("ARTICLE_RETENTION_DAYS"), out var rd) ? Math.Clamp(rd, 30, 730) : 90;
                                 enriched.Verified = true;
+                                enriched.Slug = SlugHelper.GenerateSlug(enriched.Headline);
+                                enriched.Category = cat.Name;
+                                enriched.PublishedAt = art.PublishedAt?.ToUniversalTime() ?? DateTime.UtcNow;
+                                if (SlugHelper.IsDealOrShoppingContent(enriched.Headline, enriched.Category, enriched.Summary))
+                                {
+                                    enriched.RetentionTier = "evergreen";
+                                    enriched.ExpiresAtUtc = null;
+                                }
+                                else
+                                {
+                                    enriched.RetentionTier = "hot";
+                                    enriched.ExpiresAtUtc = DateTime.UtcNow.AddDays(retentionDays);
+                                }
                                 _db.EnrichedArticles.Add(enriched);
                             }
 

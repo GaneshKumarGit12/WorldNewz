@@ -533,6 +533,107 @@ namespace WorldNewzWebAPI.Controllers
             }
         }
 
+        /// <summary>
+        /// Fast, DB-first permanent article lookup by indexed Slug (zero external News API calls).
+        /// Returns 410 Gone for retired expired articles, or 404 Not Found for unknown slugs.
+        /// Auto-promotes articles to 'evergreen' once ViewCount reaches ARTICLE_EVERGREEN_MIN_VIEWS (default 5).
+        /// </summary>
+        [HttpGet("article/{slug}")]
+        [ResponseCache(Duration = 300)]
+        public async Task<IActionResult> GetArticleBySlug(string slug)
+        {
+            var safeSlug = SlugHelper.GenerateSlug(slug);
+            if (string.IsNullOrWhiteSpace(safeSlug) || safeSlug == "article")
+            {
+                return NotFound(new { error = "Article not found" });
+            }
+
+            try
+            {
+                var article = await _db.EnrichedArticles
+                    .FirstOrDefaultAsync(e => e.Slug == safeSlug);
+
+                if (article == null)
+                {
+                    return NotFound(new { error = "Article not found" });
+                }
+
+                if (string.Equals(article.RetentionTier, "expired", StringComparison.OrdinalIgnoreCase))
+                {
+                    return StatusCode(410, new
+                    {
+                        error = "This article has expired and been retired.",
+                        slug = article.Slug,
+                        category = article.Category
+                    });
+                }
+
+                // Track view count & auto-promote popular stories to evergreen
+                try
+                {
+                    article.ViewCount += 1;
+                    article.LastViewedAtUtc = DateTime.UtcNow;
+                    var minViews = int.TryParse(Environment.GetEnvironmentVariable("ARTICLE_EVERGREEN_MIN_VIEWS"), out var mv) ? Math.Clamp(mv, 1, 1000) : 5;
+                    if (article.RetentionTier != "evergreen" && article.ViewCount >= minViews)
+                    {
+                        article.RetentionTier = "evergreen";
+                        article.ExpiresAtUtc = null;
+                    }
+                    await _db.SaveChangesAsync();
+                }
+                catch
+                {
+                    // Non-fatal: still serve article even if view counter hits a concurrent write
+                }
+
+                Response.Headers.CacheControl = "public, max-age=300";
+                return Ok(new
+                {
+                    id = article.Slug,
+                    slug = article.Slug,
+                    title = article.Headline,
+                    headline = article.Headline,
+                    description = article.Summary,
+                    summary = article.Summary,
+                    context = article.Context,
+                    socialMediaHook = article.SocialMediaHook,
+                    url = article.Url,
+                    imageUrl = article.RefinedImageUrl,
+                    urlToImage = article.RefinedImageUrl,
+                    category = article.Category ?? "News",
+                    publishedAt = (article.PublishedAt ?? article.EnrichedAt).ToString("o"),
+                    verified = article.Verified,
+                    fullContent = article.FullContent,
+                    isCompacted = article.FullContentCompactedAtUtc != null && string.IsNullOrWhiteSpace(article.FullContent),
+                    retentionTier = article.RetentionTier,
+                    isPinnedEvergreen = article.IsPinnedEvergreen,
+                    viewCount = article.ViewCount
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Failed to fetch article by slug", details = ex.Message });
+            }
+        }
+
+        [HttpPost("admin/articles/{slug}/pin")]
+        [AdminAuthorize]
+        public async Task<IActionResult> TogglePinEvergreen(string slug, [FromQuery] bool pin = true)
+        {
+            var safeSlug = SlugHelper.GenerateSlug(slug);
+            var article = await _db.EnrichedArticles.FirstOrDefaultAsync(e => e.Slug == safeSlug);
+            if (article == null) return NotFound(new { error = "Article not found" });
+
+            article.IsPinnedEvergreen = pin;
+            if (pin)
+            {
+                article.RetentionTier = "evergreen";
+                article.ExpiresAtUtc = null;
+            }
+            await _db.SaveChangesAsync();
+            return Ok(new { success = true, slug = article.Slug, isPinnedEvergreen = article.IsPinnedEvergreen, retentionTier = article.RetentionTier });
+        }
+
         [HttpGet("enriched/all")]
         public async Task<IActionResult> GetEnrichedArticles()
         {

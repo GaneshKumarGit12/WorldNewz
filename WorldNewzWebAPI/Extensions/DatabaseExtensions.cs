@@ -738,6 +738,43 @@ namespace WorldNewzWebAPI.Extensions
                     logger.LogWarning($"⚠️ Non-critical schema alteration check: {ex.Message}");
                 }
 
+                // Idempotent SEO Archive & Rolling Lifecycle columns/indexes on EnrichedArticles
+                if (db.Database.ProviderName != null && db.Database.ProviderName.Contains("PostgreSQL"))
+                {
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""Slug"" TEXT NULL;", "EnrichedArticles.Slug", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""Category"" TEXT NULL;", "EnrichedArticles.Category", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""PublishedAt"" TIMESTAMP WITH TIME ZONE NULL;", "EnrichedArticles.PublishedAt", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""ViewCount"" INTEGER NOT NULL DEFAULT 0;", "EnrichedArticles.ViewCount", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""LastViewedAtUtc"" TIMESTAMP WITH TIME ZONE NULL;", "EnrichedArticles.LastViewedAtUtc", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""RetentionTier"" TEXT NOT NULL DEFAULT 'hot';", "EnrichedArticles.RetentionTier", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""IsPinnedEvergreen"" BOOLEAN NOT NULL DEFAULT FALSE;", "EnrichedArticles.IsPinnedEvergreen", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""FullContentCompactedAtUtc"" TIMESTAMP WITH TIME ZONE NULL;", "EnrichedArticles.FullContentCompactedAtUtc", logger);
+                    SafeExecuteSql(db, @"ALTER TABLE ""EnrichedArticles"" ADD COLUMN IF NOT EXISTS ""ExpiresAtUtc"" TIMESTAMP WITH TIME ZONE NULL;", "EnrichedArticles.ExpiresAtUtc", logger);
+                    SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_EnrichedArticles_Slug"" ON ""EnrichedArticles"" (""Slug"");", "IX_EnrichedArticles_Slug", logger);
+                    SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_EnrichedArticles_RetentionTier_EnrichedAt"" ON ""EnrichedArticles"" (""RetentionTier"", ""EnrichedAt"");", "IX_EnrichedArticles_RetentionTier_EnrichedAt", logger);
+                }
+                else if (db.Database.IsSqlite())
+                {
+                    var sqliteCols = new[]
+                    {
+                        "ALTER TABLE EnrichedArticles ADD COLUMN Slug TEXT NULL;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN Category TEXT NULL;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN PublishedAt TEXT NULL;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN ViewCount INTEGER NOT NULL DEFAULT 0;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN LastViewedAtUtc TEXT NULL;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN RetentionTier TEXT NOT NULL DEFAULT 'hot';",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN IsPinnedEvergreen INTEGER NOT NULL DEFAULT 0;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN FullContentCompactedAtUtc TEXT NULL;",
+                        "ALTER TABLE EnrichedArticles ADD COLUMN ExpiresAtUtc TEXT NULL;"
+                    };
+                    foreach (var sql in sqliteCols)
+                    {
+                        try { db.Database.ExecuteSqlRaw(sql); } catch { /* column already exists */ }
+                    }
+                    try { db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_EnrichedArticles_Slug ON EnrichedArticles (Slug);"); } catch { }
+                    try { db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_EnrichedArticles_RetentionTier_EnrichedAt ON EnrichedArticles (RetentionTier, EnrichedAt);"); } catch { }
+                }
+
                 // Seed Default Categories
                 var requiredCategories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Services", "Gaming", "Cartoons", "Politics", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Entertainment", "Food", "Travel" };
                 foreach (var catName in requiredCategories)

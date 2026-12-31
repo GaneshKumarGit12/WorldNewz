@@ -13,6 +13,7 @@ import type { Article } from "../types";
 import { useBookmarks } from "../hooks/useBookmarks";
 import { useComments } from "../hooks/useComments";
 import {
+  fetchArticleBySlug,
   fetchDiscover,
   fetchSearch,
   fetchPolitics,
@@ -165,47 +166,83 @@ const ResultPage: React.FC = () => {
       const rawTitle = words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
       const inferredCategory = inferCategoryFromTitle(rawTitle);
 
-      fetchSearch({ query: query || rawTitle, pageSize: 10 })
-        .then((res) => {
-          const results = Array.isArray(res.data?.results) ? res.data.results : [];
-          // Search for best matching result in search response
-          const match = results.find((a: any) => {
-            const titleLower = (a.title || "").toLowerCase();
-            const matchingCount = words.filter(w => w.length > 2 && titleLower.includes(w.toLowerCase())).length;
-            return matchingCount >= Math.min(2, words.filter(w => w.length > 2).length);
-          }) || results[0];
+      const fallbackImg = getCategoryFallbackImage(inferredCategory, rawTitle);
 
-          const fallbackImg = getCategoryFallbackImage(inferredCategory, rawTitle);
-
-          if (match) {
-            const standardCategories = ["politics", "technology", "business", "science-health", "science & health", "science", "health", "sports", "entertainment", "lifestyle", "opinion", "money", "food", "travel", "gaming", "education", "trending", "local-news"];
-            const cleanCat = match.category && standardCategories.some(c => match.category.toLowerCase().includes(c))
-              ? match.category
-              : inferredCategory;
-
+      // 1. Primary path: Fast indexed DB lookup (serves archived articles even after external News APIs rotate them out)
+      fetchArticleBySlug(cleanSlug)
+        .then((dbRes) => {
+          const d = dbRes.data;
+          if (d && (d.headline || d.title)) {
+            const artCat = d.category && d.category !== "News" ? d.category : inferredCategory;
             setArticle({
-              ...match,
-              title: match.title || rawTitle,
-              headline: match.title || rawTitle,
-              imageUrl: match.urlToImage || match.imageUrl || fallbackImg,
-              urlToImage: match.urlToImage || match.imageUrl || fallbackImg,
-              category: cleanCat,
-              summary: match.description || match.summary || `Comprehensive verified reporting and analytical breakdown on ${rawTitle}.`,
-              description: match.description || match.summary || `Comprehensive verified reporting and analytical breakdown on ${rawTitle}.`,
-              publishedAt: match.publishedAt || new Date().toISOString(),
-              source: match.source || { name: "WorldNewzs Editorial Desk" },
-              verified: true
+              ...d,
+              title: d.headline || d.title,
+              headline: d.headline || d.title,
+              imageUrl: d.imageUrl || d.urlToImage || fallbackImg,
+              urlToImage: d.urlToImage || d.imageUrl || fallbackImg,
+              category: artCat,
+              summary: d.summary || d.description || `Comprehensive verified reporting on ${rawTitle}.`,
+              description: d.description || d.summary || `Comprehensive verified reporting on ${rawTitle}.`,
+              publishedAt: d.publishedAt || new Date().toISOString(),
+              source: d.source || { name: "WorldNewzs Editorial Desk" },
+              verified: d.verified ?? true,
             });
-          } else {
-            setArticle(null);
+            setLoading(false);
+            return true;
           }
+          return false;
         })
         .catch((err) => {
-          console.error("Error looking up article by slug:", err);
-          setArticle(null);
+          if (err?.response?.status === 410) {
+            setArticle(null);
+            setLoading(false);
+            return "expired";
+          }
+          return false;
         })
-        .finally(() => {
-          setLoading(false);
+        .then((handled) => {
+          if (handled) return;
+
+          // 2. Fallback path: Live news search (for brand-new articles not yet slug-backfilled)
+          return fetchSearch({ query: query || rawTitle, pageSize: 10 })
+            .then((res) => {
+              const results = Array.isArray(res.data?.results) ? res.data.results : [];
+              const match = results.find((a: any) => {
+                const titleLower = (a.title || "").toLowerCase();
+                const matchingCount = words.filter(w => w.length > 2 && titleLower.includes(w.toLowerCase())).length;
+                return matchingCount >= Math.min(2, words.filter(w => w.length > 2).length);
+              }) || results[0];
+
+              if (match) {
+                const standardCategories = ["politics", "technology", "business", "science-health", "science & health", "science", "health", "sports", "entertainment", "lifestyle", "opinion", "money", "food", "travel", "gaming", "education", "trending", "local-news"];
+                const cleanCat = match.category && standardCategories.some(c => match.category.toLowerCase().includes(c))
+                  ? match.category
+                  : inferredCategory;
+
+                setArticle({
+                  ...match,
+                  title: match.title || rawTitle,
+                  headline: match.title || rawTitle,
+                  imageUrl: match.urlToImage || match.imageUrl || fallbackImg,
+                  urlToImage: match.urlToImage || match.imageUrl || fallbackImg,
+                  category: cleanCat,
+                  summary: match.description || match.summary || `Comprehensive verified reporting and analytical breakdown on ${rawTitle}.`,
+                  description: match.description || match.summary || `Comprehensive verified reporting and analytical breakdown on ${rawTitle}.`,
+                  publishedAt: match.publishedAt || new Date().toISOString(),
+                  source: match.source || { name: "WorldNewzs Editorial Desk" },
+                  verified: true
+                });
+              } else {
+                setArticle(null);
+              }
+            })
+            .catch((err) => {
+              console.error("Error looking up article by slug:", err);
+              setArticle(null);
+            })
+            .finally(() => {
+              setLoading(false);
+            });
         });
     } else {
       setLoading(false);

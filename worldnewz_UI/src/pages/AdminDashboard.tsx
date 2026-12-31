@@ -108,6 +108,7 @@ import {
   triggerAdminRefreshAll,
   triggerAdminPreEnrich,
   triggerAdminRefreshSeoKeywords,
+  triggerAdminArticleLifecycle,
 } from "../api/apiClient";
 import type {
   DbStorageResponse,
@@ -209,6 +210,8 @@ const AdminDashboard: React.FC = () => {
   const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [refreshingKeywords, setRefreshingKeywords] = useState(false);
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
+  const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem("adminToken");
@@ -482,6 +485,29 @@ const AdminDashboard: React.FC = () => {
       }
     } finally {
       setRefreshingKeywords(false);
+    }
+  };
+
+  const handleRunLifecycle = async (dryRun: boolean) => {
+    if (!adminToken) return;
+    setLifecycleBusy(true);
+    try {
+      const res = await triggerAdminArticleLifecycle(adminToken, dryRun, 1000);
+      const d = res.data;
+      const mb = (d.estimatedBytesFreed / (1024 * 1024)).toFixed(1);
+      const msg = `${dryRun ? "[Dry Run Preview]" : "[Completed]"} Slugs backfilled: ${d.slugsBackfilled}, Promoted to evergreen: ${d.promotedToEvergreen}, Hot→Warm: ${d.movedHotToWarm}, Compacted: ${d.fullContentCompacted} (~${mb} MB), Expired: ${d.markedExpired}, Purged: ${d.deletedExpired}.`;
+      setLifecycleNotice(msg);
+      showToast(dryRun ? "Lifecycle preview ready." : "Article lifecycle executed.", "success");
+      if (!dryRun) {
+        const seoRes = await fetchAdminAnalytics("seo", adminToken, { days, searchType: gscSearchType });
+        setSeoData(seoRes.data);
+      }
+    } catch (err: any) {
+      if (!handleUnauthorized(err)) {
+        showToast(err.response?.data?.error || "Lifecycle action failed.", "error");
+      }
+    } finally {
+      setLifecycleBusy(false);
     }
   };
 
@@ -1113,6 +1139,9 @@ const AdminDashboard: React.FC = () => {
                     formatDateTime={formatDateTime}
                     onRefreshKeywords={handleRefreshSeoKeywords}
                     refreshingKeywords={refreshingKeywords}
+                    onRunLifecycle={handleRunLifecycle}
+                    lifecycleBusy={lifecycleBusy}
+                    lifecycleNotice={lifecycleNotice}
                   />
                 )}
 

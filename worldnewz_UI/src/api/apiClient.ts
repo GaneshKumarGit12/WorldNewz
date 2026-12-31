@@ -646,6 +646,27 @@ export const triggerAdminRefreshSeoKeywords = (token: string) =>
     adminAuthHeaders(token)
   );
 
+export const fetchArticleBySlug = (slug: string) =>
+  apiClient.get<any>(`/news/article/${encodeURIComponent(slug)}`);
+
+export const triggerAdminArticleLifecycle = (token: string, dryRun: boolean, backfillBatchSize = 1000) =>
+  apiClient.post<{
+    dryRun: boolean;
+    compactDays: number;
+    retentionDays: number;
+    evergreenMinViews: number;
+    slugsBackfilled: number;
+    promotedToEvergreen: number;
+    movedHotToWarm: number;
+    fullContentCompacted: number;
+    markedExpired: number;
+    deletedExpired: number;
+    estimatedBytesFreed: number;
+  }>("/admin/analytics/seo/run-lifecycle", {}, {
+    ...adminAuthHeaders(token),
+    params: { dryRun, backfillBatchSize },
+  });
+
 export const exportAdminReport = (section: string, format: "csv" | "json", days: number, token: string) =>
   apiClient.get(`/admin/analytics/export`, {
     ...adminAuthHeaders(token),

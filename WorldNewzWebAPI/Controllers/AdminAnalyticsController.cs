@@ -22,6 +22,7 @@ namespace WorldNewzWebAPI.Controllers
         private readonly ApiTelemetryService _telemetry;
         private readonly GoogleAnalyticsService _ga;
         private readonly SeoKeywordService _seoKeywords;
+        private readonly ArticleLifecycleService _lifecycle;
 
         private static readonly string[] NonIndiaMarkers = { "arkansas", "nhs ", "england's", "maryland", "chicago", "california", "texas", "florida", "nyc", "new york", "london", "uk ", "garbage collector" };
 
@@ -30,13 +31,15 @@ namespace WorldNewzWebAPI.Controllers
             UserPollsDbContext userDb,
             ApiTelemetryService telemetry,
             GoogleAnalyticsService ga,
-            SeoKeywordService seoKeywords)
+            SeoKeywordService seoKeywords,
+            ArticleLifecycleService lifecycle)
         {
             _db = db;
             _userDb = userDb;
             _telemetry = telemetry;
             _ga = ga;
             _seoKeywords = seoKeywords;
+            _lifecycle = lifecycle;
         }
 
         private DateTime GetCutoff(int days) =>
@@ -169,10 +172,13 @@ namespace WorldNewzWebAPI.Controllers
             var missingSummary = await _db.EnrichedArticles.CountAsync(e => string.IsNullOrEmpty(e.Summary));
             var missingImage = await _db.NewsArticles.CountAsync(a => string.IsNullOrEmpty(a.ImageUrl));
 
+            var lifecycle = await _lifecycle.GetLifecycleSummaryAsync();
+
             return Ok(new
             {
                 gsc,
                 keywordsCoverage = keywords,
+                lifecycle,
                 metadataAudit = new
                 {
                     enrichedTotal,
@@ -201,6 +207,13 @@ namespace WorldNewzWebAPI.Controllers
                     ? $"Refreshed {generated} missing or stale SEO keyword categories."
                     : "All dynamic SEO keyword categories are already fresh today."
             });
+        }
+
+        [HttpPost("seo/run-lifecycle")]
+        public async Task<IActionResult> RunArticleLifecycle([FromQuery] bool dryRun = true, [FromQuery] int backfillBatchSize = 1000)
+        {
+            var result = await _lifecycle.RunLifecycleAsync(dryRun, backfillBatchSize);
+            return Ok(result);
         }
 
         [HttpGet("social")]

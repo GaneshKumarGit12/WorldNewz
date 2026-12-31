@@ -175,6 +175,7 @@ namespace WorldNewzWebAPI.Extensions
             services.AddScoped<AmazonProductService>();
             services.AddScoped<ExpiredProcess>();
             services.AddScoped<SeoKeywordService>();
+            services.AddScoped<ArticleLifecycleService>();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IGoogleSearchService, GoogleSearchService>();
             services.AddScoped<IPlayGamesService, PlayGamesService>();
@@ -292,6 +293,13 @@ namespace WorldNewzWebAPI.Extensions
                     .ForJob(sitemapPingJobKey)
                     .WithIdentity("SitemapPingJob-trigger")
                     .WithSimpleSchedule(x => x.WithIntervalInHours(6).RepeatForever()));
+
+                var lifecycleJobKey = new JobKey("ArticleLifecycleJob");
+                q.AddJob<ArticleLifecycleJob>(opts => opts.WithIdentity(lifecycleJobKey));
+                q.AddTrigger(opts => opts
+                    .ForJob(lifecycleJobKey)
+                    .WithIdentity("ArticleLifecycleJob-trigger")
+                    .WithCronSchedule("0 30 3 * * ?"));
             });
 
             services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
