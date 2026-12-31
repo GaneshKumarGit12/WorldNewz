@@ -85,6 +85,7 @@ import {
   IntegrationNotConnectedAlert,
 } from "../components/admin/AdminCharts";
 import { GscPerformancePanel } from "../components/admin/GscPerformancePanel";
+import { Ga4AudiencePanel } from "../components/admin/Ga4AudiencePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
 import {
   adminLogin,
@@ -1091,33 +1092,14 @@ const AdminDashboard: React.FC = () => {
                   </>
                 )}
 
-                {/* 2. AUDIENCE ANALYTICS */}
+                {/* 2. AUDIENCE ANALYTICS (Google Analytics 4-style Home & Realtime Console) */}
                 {activeModule === "audience" && audienceData && (
-                  <>
-                    {!audienceData.ga4?.configured && (
-                      <IntegrationNotConnectedAlert
-                        title="GA4 Audience Breakdown"
-                        message={audienceData.ga4?.message}
-                        requiredEnvVars={audienceData.ga4?.requiredEnvVars}
-                      />
-                    )}
-                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2.5 }}>
-                      <Card><CardContent>
-                        <Typography variant="h6" sx={{ mb: 1.5 }}>Device Class (Live Server Telemetry)</Typography>
-                        <AdminPieChart data={audienceData.deviceBreakdownFromServer} />
-                      </CardContent></Card>
-                      <Card><CardContent>
-                        <Typography variant="h6" sx={{ mb: 1.5 }}>New vs Returning Users (GA4)</Typography>
-                        <AdminPieChart
-                          data={audienceData.ga4?.configured ? [
-                            { name: "New Users", value: audienceData.ga4.newUsers || 0 },
-                            { name: "Returning Users", value: audienceData.ga4.returningUsers || 0 },
-                          ] : []}
-                          emptyMessage="Connect GA4 credentials in .env to view real new vs returning visitors."
-                        />
-                      </CardContent></Card>
-                    </Box>
-                  </>
+                  <Ga4AudiencePanel
+                    audienceData={audienceData}
+                    days={days}
+                    onDaysChange={setDays}
+                    formatDateTime={formatDateTime}
+                  />
                 )}
 
                 {/* 3. SEO ANALYTICS (Google Search Console-style Performance Console) */}
