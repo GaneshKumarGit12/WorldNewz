@@ -8,8 +8,10 @@ import {
   Checkbox,
   Chip,
   FormControl,
+  IconButton,
   InputAdornment,
   LinearProgress,
+  Menu,
   MenuItem,
   Select,
   Tab,
@@ -30,6 +32,8 @@ import {
 } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import DownloadIcon from "@mui/icons-material/Download";
+import QueryStatsIcon from "@mui/icons-material/QueryStats";
 import SearchIcon from "@mui/icons-material/Search";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
@@ -226,6 +230,49 @@ const formatAppearance = (raw: string) =>
         .join(" ")
     : raw;
 
+const GSC_RESOURCE_ID = "sc-domain:worldnewzs.in";
+
+const buildGscReportUrl = (opts?: { days?: number; searchType?: string; query?: string; page?: string }) => {
+  const base = "https://search.google.com/search-console/performance/search-analytics";
+  const params = new URLSearchParams();
+  params.set("resource_id", GSC_RESOURCE_ID);
+  if (opts?.days) {
+    params.set("num_of_days", String(opts.days === 1 ? 1 : opts.days <= 7 ? 7 : opts.days <= 28 ? 28 : 90));
+  }
+  if (opts?.searchType && opts.searchType !== "web") {
+    params.set("search_type", opts.searchType.toUpperCase());
+  }
+  if (opts?.query) {
+    params.set("query", `*${opts.query}`);
+  }
+  if (opts?.page) {
+    params.set("page", `*${opts.page}`);
+  }
+  return `${base}?${params.toString()}`;
+};
+
+const escapeCsvCell = (value: string | number | null | undefined) => {
+  let s = String(value ?? "");
+  // Prevent CSV formula injection when opening in Excel / Google Sheets
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+};
+
+const triggerDownload = (content: string, filename: string, mimeType: string) => {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
 const shortPagePath = (url: string) => {
   try {
     const parsed = new URL(url);
@@ -259,6 +306,7 @@ export const GscPerformancePanel: React.FC<Props> = ({
   });
   const [granularity, setGranularity] = useState<"daily" | "weekly">("daily");
   const [showTrendLine, setShowTrendLine] = useState(false);
+  const [exportAnchorEl, setExportAnchorEl] = useState<null | HTMLElement>(null);
 
   // Breakdown table controls
   const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>("queries");
@@ -397,6 +445,52 @@ export const GscPerformancePanel: React.FC<Props> = ({
       setSortBy(col);
       setSortDir(col === "key" || col === "position" ? "asc" : "desc");
     }
+  };
+
+  const handleExportGsc = (mode: "tab-csv" | "daily-csv" | "full-json") => {
+    setExportAnchorEl(null);
+    const stamp = `${days}d-${searchType}`;
+
+    if (mode === "full-json") {
+      triggerDownload(
+        JSON.stringify(gsc, null, 2),
+        `worldnewzs-gsc-report-${stamp}.json`,
+        "application/json;charset=utf-8"
+      );
+      return;
+    }
+
+    if (mode === "daily-csv") {
+      const header = "Date,Clicks,Impressions,CTR (%),Average Position";
+      const lines = (gsc.daily || []).map((r) =>
+        [r.date, r.clicks, r.impressions, r.ctr, r.position ?? ""].map(escapeCsvCell).join(",")
+      );
+      triggerDownload([header, ...lines].join("\r\n"), `worldnewzs-gsc-daily-${stamp}.csv`, "text/csv;charset=utf-8");
+      return;
+    }
+
+    const colHeader =
+      breakdownTab === "queries"
+        ? "Query"
+        : breakdownTab === "pages"
+          ? "Page URL"
+          : breakdownTab === "countries"
+            ? "Country"
+            : breakdownTab === "devices"
+              ? "Device"
+              : breakdownTab === "appearance"
+                ? "Search Appearance"
+                : "Date";
+    const header = `${colHeader},Clicks,Impressions,CTR (%),Position`;
+    const lines = breakdownRows.map((r) => {
+      const label = breakdownTab === "countries" ? COUNTRY_NAMES[r.key.toLowerCase()] || r.key.toUpperCase() : r.key;
+      return [label, r.clicks, r.impressions, r.ctr, r.position > 0 ? r.position : ""].map(escapeCsvCell).join(",");
+    });
+    triggerDownload(
+      [header, ...lines].join("\r\n"),
+      `worldnewzs-gsc-${breakdownTab}-${stamp}.csv`,
+      "text/csv;charset=utf-8"
+    );
   };
 
   // Keyword coverage summary
@@ -576,22 +670,49 @@ export const GscPerformancePanel: React.FC<Props> = ({
             />
           </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            {gsc.fetchedAtUtc && (
-              <Typography variant="caption" color="text.secondary">
-                Updated: {formatDateTime(gsc.fetchedAtUtc)}
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+            {gsc.startDate && gsc.endDate && !gsc.error && (
+              <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
+                {formatFullDate(gsc.startDate)} – {formatFullDate(gsc.endDate)}
               </Typography>
             )}
             <Button
+              id="gsc-export-menu-btn"
+              size="small"
+              variant="outlined"
+              startIcon={<DownloadIcon fontSize="small" />}
+              disabled={!gsc.configured || Boolean(gsc.error) || (gsc.daily || []).length === 0}
+              onClick={(e) => setExportAnchorEl(e.currentTarget)}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              Export GSC
+            </Button>
+            <Menu
+              anchorEl={exportAnchorEl}
+              open={Boolean(exportAnchorEl)}
+              onClose={() => setExportAnchorEl(null)}
+            >
+              <MenuItem id="gsc-export-tab-csv" onClick={() => handleExportGsc("tab-csv")}>
+                Export current tab ({breakdownTab.toUpperCase()}) CSV
+              </MenuItem>
+              <MenuItem id="gsc-export-daily-csv" onClick={() => handleExportGsc("daily-csv")}>
+                Export daily trend CSV
+              </MenuItem>
+              <MenuItem id="gsc-export-full-json" onClick={() => handleExportGsc("full-json")}>
+                Export full GSC report JSON
+              </MenuItem>
+            </Menu>
+            <Button
+              id="gsc-open-report-btn"
               size="small"
               variant="text"
               endIcon={<OpenInNewIcon fontSize="small" />}
-              href="https://search.google.com/search-console"
+              href={buildGscReportUrl({ days, searchType })}
               target="_blank"
               rel="noopener noreferrer"
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
-              Open GSC
+              Open Report
             </Button>
           </Box>
         </Box>
@@ -707,7 +828,7 @@ export const GscPerformancePanel: React.FC<Props> = ({
           ) : (
             <Box sx={{ width: "100%", height: { xs: 280, sm: 330 } }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 10, right: 18, left: 4, bottom: 4 }}>
+                <LineChart data={chartData} margin={{ top: 28, right: 24, left: 16, bottom: 6 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
                   <XAxis
                     dataKey="label"
@@ -724,14 +845,14 @@ export const GscPerformancePanel: React.FC<Props> = ({
                       tick={{ fill: METRIC_COLORS.clicks, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
-                      width={42}
+                      width={46}
                       label={{
                         value: "Clicks",
-                        position: "insideTopLeft",
-                        offset: -8,
+                        position: "top",
+                        offset: 10,
                         fill: METRIC_COLORS.clicks,
                         fontSize: 11,
-                        fontWeight: 600,
+                        fontWeight: 700,
                       }}
                     />
                   )}
@@ -743,14 +864,14 @@ export const GscPerformancePanel: React.FC<Props> = ({
                       tick={{ fill: METRIC_COLORS.impressions, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
-                      width={48}
+                      width={54}
                       label={{
                         value: "Impressions",
-                        position: "insideTopRight",
-                        offset: -8,
+                        position: "top",
+                        offset: 10,
                         fill: METRIC_COLORS.impressions,
                         fontSize: 11,
-                        fontWeight: 600,
+                        fontWeight: 700,
                       }}
                     />
                   )}
@@ -876,9 +997,14 @@ export const GscPerformancePanel: React.FC<Props> = ({
           )}
 
           {gsc.configured && !gsc.error && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1, textAlign: "right" }}>
-              Tip: Click any colored scorecard above to show or hide its line on the graph. Google Search Console updates every few hours with a ~2-day lag on final counts.
-            </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 1, mt: 1 }}>
+              <Typography variant="caption" color="text.secondary">
+                {gsc.fetchedAtUtc ? `Last synced: ${formatDateTime(gsc.fetchedAtUtc)}` : ""}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Click any colored scorecard to toggle its line. Google Search Console includes a ~2-day lag on final counts.
+              </Typography>
+            </Box>
           )}
         </CardContent>
       </Card>
@@ -945,10 +1071,11 @@ export const GscPerformancePanel: React.FC<Props> = ({
               >
                 {momentumPct === null || momentumPct === undefined
                   ? "Collecting"
-                  : `${momentumPct > 0 ? "+" : ""}${momentumPct}%`}
+                  : `${momentumPct > 0 ? "+" : ""}${momentumPct.toLocaleString()}%`}
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-                {formatCompact(insights.secondHalfImpressions)} vs {formatCompact(insights.firstHalfImpressions)} impressions (2nd vs 1st half)
+                {insights.secondHalfImpressions.toLocaleString()} vs {insights.firstHalfImpressions.toLocaleString()} impressions
+                {insights.firstHalfImpressions > 0 && insights.firstHalfImpressions < 50 ? " (low prior base)" : " (2nd vs 1st half)"}
               </Typography>
             </CardContent>
           </Card>
@@ -992,6 +1119,18 @@ export const GscPerformancePanel: React.FC<Props> = ({
                   <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
                     {insights.topOpportunity.impressions.toLocaleString()} views · {insights.topOpportunity.ctr}% CTR (Pos {insights.topOpportunity.position}). Sharpen its title & meta!
                   </Typography>
+                  <Button
+                    id="gsc-opportunity-open-report"
+                    size="small"
+                    variant="text"
+                    endIcon={<OpenInNewIcon sx={{ fontSize: 13 }} />}
+                    href={buildGscReportUrl({ days, searchType, query: insights.topOpportunity.query })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={{ p: 0, mt: 0.5, minWidth: 0, textTransform: "none", fontSize: "0.75rem", fontWeight: 700 }}
+                  >
+                    Open query in GSC
+                  </Button>
                 </>
               ) : (
                 <Typography variant="caption" color="text.secondary">
@@ -1020,9 +1159,16 @@ export const GscPerformancePanel: React.FC<Props> = ({
           >
             <Tabs
               value={breakdownTab}
-              onChange={(_, v) => {
+              onChange={(_, v: BreakdownTab) => {
                 setBreakdownTab(v);
                 setBreakdownSearch("");
+                if (v === "days") {
+                  setSortBy("key");
+                  setSortDir("desc");
+                } else {
+                  setSortBy("clicks");
+                  setSortDir("desc");
+                }
               }}
               variant="scrollable"
               scrollButtons="auto"
@@ -1128,15 +1274,47 @@ export const GscPerformancePanel: React.FC<Props> = ({
                       <TableRow key={row.key} hover>
                         <TableCell sx={{ fontWeight: 500, maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.key}>
                           {breakdownTab === "pages" ? (
-                            <Button
-                              size="small"
-                              href={row.key}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              sx={{ textTransform: "none", p: 0, minWidth: 0, justifyContent: "flex-start", fontWeight: 500 }}
-                            >
-                              {displayLabel}
-                            </Button>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                              <Button
+                                size="small"
+                                href={row.key}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                sx={{ textTransform: "none", p: 0, minWidth: 0, justifyContent: "flex-start", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis" }}
+                              >
+                                {displayLabel}
+                              </Button>
+                              <Tooltip title="Open this page report in Google Search Console">
+                                <IconButton
+                                  size="small"
+                                  component="a"
+                                  href={buildGscReportUrl({ days, searchType, page: row.key })}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Inspect page in Google Search Console"
+                                >
+                                  <QueryStatsIcon sx={{ fontSize: 15 }} />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
+                          ) : breakdownTab === "queries" ? (
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                              <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {displayLabel}
+                              </Box>
+                              <Tooltip title="Open this query in Google Search Console">
+                                <IconButton
+                                  size="small"
+                                  component="a"
+                                  href={buildGscReportUrl({ days, searchType, query: row.key })}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Open query in Google Search Console"
+                                >
+                                  <OpenInNewIcon sx={{ fontSize: 13 }} />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
                           ) : (
                             displayLabel
                           )}
@@ -1165,6 +1343,28 @@ export const GscPerformancePanel: React.FC<Props> = ({
               </TableBody>
             </Table>
           </TableContainer>
+
+          <Box
+            sx={{
+              px: 2,
+              py: 1,
+              borderTop: "1px solid",
+              borderColor: "divider",
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              gap: 1,
+            }}
+          >
+            <Typography variant="caption" color="text.secondary">
+              Showing {breakdownRows.length} row{breakdownRows.length === 1 ? "" : "s"}
+              {(breakdownTab === "queries" || breakdownTab === "pages") && breakdownRows.length >= 50 ? " (top 50 limit)" : ""}
+              {breakdownTab === "queries" ? " · Note: Google hides rare/anonymized queries for privacy, so table clicks may total less than Total Clicks." : ""}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Data source: Live Google Search Console API
+            </Typography>
+          </Box>
         </Card>
       )}
 
