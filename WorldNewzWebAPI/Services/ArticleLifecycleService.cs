@@ -94,7 +94,6 @@ namespace WorldNewzWebAPI.Services
             var hotCutoff = now.AddDays(-3);
             var compactCutoff = now.AddDays(-compactDays);
             var expireCutoff = now.AddDays(-retentionDays);
-            var purgeCutoff = now.AddDays(-(retentionDays + 30));
 
             var result = new ArticleLifecycleResult
             {
@@ -212,12 +211,14 @@ namespace WorldNewzWebAPI.Services
                 await _db.SaveChangesAsync();
             }
 
-            // 6. Hard-delete expired rows after 30-day HTTP 410 grace period (steady-state DB size!)
+            // 6. Hard-delete expired rows strictly after a full 30-day HTTP 410 grace period (steady-state DB size!)
+            var graceCutoff = now.AddDays(-30);
             var purgeCandidates = await _db.EnrichedArticles
                 .Where(e => e.RetentionTier == "expired" &&
                             !e.IsPinnedEvergreen &&
                             e.ViewCount == 0 &&
-                            e.EnrichedAt < purgeCutoff)
+                            e.ExpiresAtUtc != null &&
+                            e.ExpiresAtUtc < graceCutoff)
                 .Take(500)
                 .ToListAsync();
 
