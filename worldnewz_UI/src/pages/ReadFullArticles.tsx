@@ -40,34 +40,24 @@ import { BreadcrumbNav } from "../components/BreadcrumbNav";
 const SITE_URL = "https://worldnewzs.in";
 
 const generateEditorialFullText = (art: Article): string[] => {
-  const title = art.headline || art.title || "Breaking News Report";
-  const desc = art.summary || art.description || "In-depth editorial analysis on recent developments.";
-  const cat = art.category || "General";
-  const sourceName = typeof art.source === "object" ? art.source?.name : (art.source || "WorldNewzs Editorial Desk");
-
-  return [
-    `## Executive Overview & Sector Intelligence`,
-    `The latest developments concerning "${title}" represent a significant milestone within the ${cat} domain. WorldNewzs has synthesized multi-source intelligence, regulatory filings, and primary statements to provide readers with comprehensive editorial context and long-term implications.`,
-    desc,
-    `According to verified sources at ${sourceName}, the situation continues to evolve rapidly. Analysts emphasize that the immediate outcomes will likely influence broader organizational strategies, market confidence, and operational benchmarks across the region.`,
-    `## Strategic Context & Historical Analysis`,
-    `To evaluate the true scope of this announcement, it is essential to review the historical trajectory of ${cat.toLowerCase()} policies over the past decade. Previously, fragmented regulations and legacy systems limited the speed of cross-sector deployment.`,
-    `Industry experts point out that structural modernizations and updated compliance standards have established a more resilient foundation. However, navigating transition hurdles, resource allocation, and consumer adoption requires continuous stakeholder alignment.`,
-    `## Key Highlights & Operational Insights`,
-    `1. **Immediate Market Response**: Stakeholders have observed shifting sentiment and proactive adjustments across related sectors.`,
-    `2. **Regulatory & Policy Alignment**: Independent observers note that compliance frameworks are adjusting to ensure data governance and public accountability.`,
-    `3. **Strategic Outlook for the Coming Quarters**: Organizations actively incorporating these advancements are positioned to capitalize on sustained efficiency gains.`,
-    `## Expert Perspectives & Critical Commentary`,
-    `Independent policy analysts note: "Developments of this nature highlight how quickly the modern information ecosystem is transforming. Organizations that prioritize transparency and swift execution will lead their respective fields."`,
-    `WorldNewzs continues to monitor primary data streams and official communiqués to verify updates as additional empirical data becomes accessible to the public.`,
-    `## Frequently Asked Questions (FAQs)`,
-    `**Q1: What is the primary significance of ${title}?**`,
-    `**A1:** It establishes a notable shift in the ${cat} sector, introducing updated operational standards and influencing subsequent industry responses.`,
-    `**Q2: How does this development impact consumers and enterprises?**`,
-    `**A2:** It prompts stakeholders to review current practices, adapt to new benchmarks, and monitor related announcements closely.`,
-    `**Q3: Where can I follow verified real-time updates on this story?**`,
-    `**A3:** Readers can follow ongoing editorial coverage, expert commentary, and verified briefings directly on [WorldNewzs](https://worldnewzs.in/${cat.toLowerCase().replace(/\s+/g, '-')}).`
+  const title = art.headline || art.title || "News Report";
+  const desc = (art.summary || art.description || "").trim();
+  const cat = art.category || "News";
+  const sourceName = typeof art.source === "object" ? art.source?.name : (art.source || "Original Publisher");
+  const lines: string[] = [
+    desc || `Full article extraction is currently unavailable for "${title}".`,
   ];
+  if (art.context && art.context.trim()) {
+    lines.push(`## Why It Matters`);
+    lines.push(art.context.trim());
+  }
+  lines.push(`## Source Attribution`);
+  lines.push(
+    art.url
+      ? `This summary references reporting from **${sourceName}** (${cat}). Use the original source link above to read the complete publisher article.`
+      : `Reported in the **${cat}** section on WorldNewzs via **${sourceName}**.`
+  );
+  return lines;
 };
 
 const ReadFullArticles: React.FC = () => {

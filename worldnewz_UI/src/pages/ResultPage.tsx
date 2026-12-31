@@ -12,7 +12,25 @@ import { useEffect, useState, useMemo } from "react";
 import type { Article } from "../types";
 import { useBookmarks } from "../hooks/useBookmarks";
 import { useComments } from "../hooks/useComments";
-import { fetchDiscover, fetchSearch } from "../api/apiClient";
+import {
+  fetchDiscover,
+  fetchSearch,
+  fetchPolitics,
+  fetchTechnology,
+  fetchBusiness,
+  fetchScienceHealth,
+  fetchSports,
+  fetchLocalNews,
+  fetchMoney,
+  fetchEntertainment,
+  fetchLifestyle,
+  fetchEducation,
+  fetchOpinion,
+  fetchTrending,
+  fetchTravel,
+  fetchFood,
+  fetchGaming,
+} from "../api/apiClient";
 import { optimizeImageUrl, getCategoryFallbackImage } from "../utils/imageOptimizer";
 import SectionStatus from "../components/SectionStatus";
 import NewsGrid from "../components/NewsGrid";
@@ -129,7 +147,7 @@ const ResultPage: React.FC = () => {
     if (t.includes("travel") || t.includes("flight") || t.includes("hotel") || t.includes("tourism") || t.includes("destination")) return "Travel";
     if (t.includes("food") || t.includes("recipe") || t.includes("cooking") || t.includes("restaurant") || t.includes("cuisine")) return "Food";
     if (t.includes("lifestyle") || t.includes("fashion") || t.includes("wellness") || t.includes("fitness")) return "Lifestyle";
-    return "Science & Health";
+    return "Discover";
   };
 
   useEffect(() => {
@@ -214,14 +232,35 @@ const ResultPage: React.FC = () => {
     setRelatedLoading(true);
     setRelatedError(null);
 
-    fetchDiscover()
+    // Fetch related articles from the article's OWN category first (falls back to Discover only if needed)
+    const catPath = getCategoryConfig(article.category).path;
+    const categoryFetchMap: Record<string, (p?: any) => Promise<any>> = {
+      "/politics": fetchPolitics,
+      "/technology": fetchTechnology,
+      "/business": fetchBusiness,
+      "/science-health": fetchScienceHealth,
+      "/sports": fetchSports,
+      "/local-news": fetchLocalNews,
+      "/money": fetchMoney,
+      "/entertainment": fetchEntertainment,
+      "/lifestyle": fetchLifestyle,
+      "/education": fetchEducation,
+      "/opinion": fetchOpinion,
+      "/trending": fetchTrending,
+      "/travel": fetchTravel,
+      "/food": fetchFood,
+      "/gaming": fetchGaming,
+    };
+    const fetcher = categoryFetchMap[catPath] || fetchDiscover;
+
+    fetcher({ page: 1, pageSize: 12 })
       .then((res) => {
         const data = Array.isArray(res.data?.articles) ? res.data.articles : [];
         const related = data
           .map((a: any) => ({
             ...a,
             imageUrl: a.urlToImage || a.image || a.imageUrl,
-            category: a.source?.name || "News",
+            category: a.category || article.category || a.source?.name || "News",
           }))
           .filter((item: Article) => item.url && item.url !== article.url)
           .slice(0, 10);
@@ -367,7 +406,7 @@ const ResultPage: React.FC = () => {
       <JSONLDBreadcrumb
         crumbs={[
           { name: "Home", url: SITE_URL },
-          { name: getCategoryConfig(article.category).name, url: `${SITE_URL}/${article.category?.toLowerCase()}` },
+          { name: getCategoryConfig(article.category).name, url: `${SITE_URL}${getCategoryConfig(article.category).path}` },
           { name: article.headline || article.title, url: `${SITE_URL}/article/${id}` }
         ]}
       />
@@ -480,9 +519,9 @@ const ResultPage: React.FC = () => {
               <meta itemProp="dateModified" content={article.publishedAt || new Date().toISOString()} />
             </Typography>
 
-            <Box itemProp="publisher" itemScope itemType="https://schema.org/Organization" sx={{ display: "none" }}>
-              <meta itemProp="name" content="WorldNewz" />
-              <meta itemProp="logo" content={`${SITE_URL}/favicon.svg`} />
+            <Box itemProp="publisher" itemScope itemType="https://schema.org/NewsMediaOrganization" sx={{ display: "none" }}>
+              <meta itemProp="name" content="WorldNewzs" />
+              <meta itemProp="logo" content={`${SITE_URL}/logo-publisher.png`} />
             </Box>
 
             {article.category && (() => {
@@ -596,27 +635,19 @@ const ResultPage: React.FC = () => {
 
           <Divider sx={{ my: 2 }} />
 
-          {/* Content/Description */}
+          {/* Content/Description (authentic source-attributed summary, no artificial boilerplate filler) */}
           <Box itemProp="articleBody" sx={{ mt: 4 }}>
             <Typography variant="h2" sx={{ fontWeight: 800, mb: 2, fontSize: { xs: "1.35rem", sm: "1.6rem" }, color: "text.primary" }}>
-              1. Executive Overview & Briefing
+              Story Summary
             </Typography>
             <Typography variant="body1" sx={{ fontSize: "1.08rem", lineHeight: 1.85, color: "text.primary", mb: 3 }}>
-              {article.summary || article.description || "In-depth briefing and comprehensive reporting on recent developments."}
+              {article.summary || article.description || "Read the full story via the original source link above."}
             </Typography>
-            <Typography variant="body1" sx={{ fontSize: "1.05rem", lineHeight: 1.85, color: "text.secondary", mb: 4 }}>
-              Synthesized by WorldNewzs editorial team, this report analyzes primary statements, historical precedents, and multi-source observations concerning {article.headline || article.title}. Our automated verification protocol cross-references market and institutional filings to ensure factual accuracy and high editorial reliability.
-            </Typography>
-
-            <Typography variant="h2" sx={{ fontWeight: 800, mb: 2, fontSize: { xs: "1.35rem", sm: "1.6rem" }, color: "text.primary" }}>
-              2. Background & Strategic Sector Analysis
-            </Typography>
-            <Typography variant="body1" sx={{ fontSize: "1.05rem", lineHeight: 1.85, color: "text.primary", mb: 3 }}>
-              To evaluate the broader scope of this announcement within the {article.category || "General"} vertical, it is important to observe surrounding market trends and administrative policies. Over recent months, key industry bodies have introduced updated operating guidelines focused on long-term sustainability, compliance, and consumer transparency.
-            </Typography>
-            <Typography variant="body1" sx={{ fontSize: "1.05rem", lineHeight: 1.85, color: "text.primary", mb: 4 }}>
-              Analysts indicate that developments of this scale frequently create shifts across related supply chains and regional markets. By reviewing empirical data alongside expert commentary, stakeholders can better anticipate strategic trajectories over the coming quarters.
-            </Typography>
+            {article.context && (
+              <Typography variant="body1" sx={{ fontSize: "1.02rem", lineHeight: 1.8, color: "text.secondary", mb: 3 }}>
+                {article.context}
+              </Typography>
+            )}
           </Box>
 
           {/* E-E-A-T Editorial Insights Briefing */}
@@ -670,39 +701,17 @@ const ResultPage: React.FC = () => {
             </Box>
           )}
 
-          {/* Frequently Asked Questions (FAQs) */}
-          <Box sx={{ mt: 4, mb: 4, p: 3, bgcolor: (theme) => theme.palette.mode === "light" ? "#f8fafc" : "#1e222b", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
-            <Typography variant="h2" sx={{ fontWeight: 800, mb: 3, fontSize: { xs: "1.3rem", sm: "1.5rem" }, color: "primary.main" }}>
-              Frequently Asked Questions (FAQs)
-            </Typography>
-            
-            <Box sx={{ mb: 2.5 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 0.5 }}>
-                Q1: What are the main key takeaways from this update?
-              </Typography>
+          {/* Source Attribution Notice (replaces generic boilerplate FAQs) */}
+          {article.url && (
+            <Box sx={{ mt: 3, mb: 4, p: 2.5, bgcolor: (theme) => theme.palette.mode === "light" ? "#f8fafc" : "#1e222b", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
               <Typography variant="body2" sx={{ color: "text.secondary", lineHeight: 1.7 }}>
-                This release details critical changes and strategic updates regarding {article.headline || article.title}. It provides essential intelligence for readers tracking the {article.category || "News"} market.
+                Original reporting attributed to <strong>{typeof article.source === "string" ? article.source : (article.source?.name || "Original Publisher")}</strong>.{" "}
+                <MuiLink href={article.url} target="_blank" rel="noopener noreferrer" sx={{ fontWeight: 700 }}>
+                  View original article →
+                </MuiLink>
               </Typography>
             </Box>
-
-            <Box sx={{ mb: 2.5 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 0.5 }}>
-                Q2: How does WorldNewzs verify article details?
-              </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary", lineHeight: 1.7 }}>
-                Our automated semantic engine validates statements against primary corporate releases, government registries, and accredited news agencies to maintain strict factual standards.
-              </Typography>
-            </Box>
-
-            <Box sx={{ mb: 1 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 0.5 }}>
-                Q3: Where can I explore related industry reports?
-              </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary", lineHeight: 1.7 }}>
-                Explore our full category feeds or navigate to the Amazon Deals Hub for verified product and technology reviews related to this story.
-              </Typography>
-            </Box>
-          </Box>
+          )}
 
           {/* Editorial Oversight Box (E-E-A-T) */}
           {(() => {

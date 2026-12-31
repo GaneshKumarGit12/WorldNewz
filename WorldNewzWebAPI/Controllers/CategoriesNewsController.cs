@@ -45,6 +45,11 @@ namespace WorldNewzWebAPI.Controllers
                 var apiResponse = JsonSerializer.Deserialize<NewsApiResponse>(fetchResult.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                 var rawArticles = apiResponse?.Articles ?? new List<Article>();
                 var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, categoryLabel);
+                // Omit fullContent from category list responses to eliminate payload bloat
+                foreach (var item in enriched)
+                {
+                    item.FullContent = null;
+                }
 
                 // Cache category feed at browser & CDN edge for 5 minutes
                 Response.Headers.CacheControl = "public, max-age=300";
@@ -65,7 +70,14 @@ namespace WorldNewzWebAPI.Controllers
         [HttpGet("politics")]
         public Task<IActionResult> GetPolitics([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
-            return GetCategoryNews("Politics", "politics OR election OR government OR policy", null, "us", false, page, pageSize);
+            return GetCategoryNews(
+                "Politics",
+                "(election OR parliament OR senate OR congress OR minister OR legislation OR diplomacy OR geopolitics OR \"foreign policy\" OR \"prime minister\" OR president)",
+                null,
+                "us",
+                false,
+                page,
+                pageSize);
         }
 
         [HttpGet("technology")]
@@ -119,7 +131,15 @@ namespace WorldNewzWebAPI.Controllers
         [HttpGet("local-news")]
         public Task<IActionResult> GetLocalNews([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
-            return GetCategoryNews("Local News (India)", "Telangana OR Hyderabad OR local", null, "in", false, page, pageSize);
+            // Strictly India-focused query (removed literal "local" which leaked non-India stories)
+            return GetCategoryNews(
+                "Local News (India)",
+                "(India OR Hyderabad OR Telangana OR Delhi OR Mumbai OR Bengaluru OR Chennai OR Kolkata)",
+                null,
+                "in",
+                false,
+                page,
+                pageSize);
         }
 
         [HttpGet("services")]

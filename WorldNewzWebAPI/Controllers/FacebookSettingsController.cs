@@ -10,11 +10,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WorldNewzWebAPI.Data;
 using WorldNewzWebAPI.Models;
+using WorldNewzWebAPI.Services;
 
 namespace WorldNewzWebAPI.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [AdminAuthorize]
     public class FacebookSettingsController : ControllerBase
     {
         private readonly WorldNewsDbContext _context;

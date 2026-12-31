@@ -10,6 +10,10 @@ export default defineConfig({
     react(),
   ],
   base: '/',   // 👈 required for Vercel/Custom domains (changed from GitHub Pages)
+  server: {
+    port: 5175,   // Dedicated local port so WorldNewzs does not collide with apps on 5173
+    strictPort: true,
+  },
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {

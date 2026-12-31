@@ -6,11 +6,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using WorldNewzWebAPI.Data;
+using WorldNewzWebAPI.Services;
 
 namespace WorldNewzWebAPI.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [AdminAuthorize]
     public class DiagnosticsController : ControllerBase
     {
         private readonly WorldNewsDbContext _db;
@@ -112,9 +114,7 @@ namespace WorldNewzWebAPI.Controllers
             {
                 return StatusCode(500, new {
                     success = false,
-                    error = ex.Message,
-                    stackTrace = ex.StackTrace,
-                    innerError = ex.InnerException?.Message
+                    error = "PlayGames diagnostics query failed."
                 });
             }
         }

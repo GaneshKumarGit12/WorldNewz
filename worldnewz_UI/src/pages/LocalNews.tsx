@@ -29,7 +29,6 @@ import { WatchlistWidget } from "../components/WatchlistWidget";
 import { ShoppingWidget } from "../components/ShoppingWidget";
 
 import {
-  detectCountryCode,
   fetchTopHeadlines,
   fetchMoreLocalNews,
   SUPPORTED_COUNTRIES
@@ -40,7 +39,7 @@ import { useComments } from "../hooks/useComments";
 import { deduplicateArticles } from "../utils/deduplicate";
 import { formatTimeAgoLong } from "../utils/formatTime";
 import { HeroLeadMedia } from "../components/common/HeroLeadMedia";
-import { getCategoryFallbackArticles, fallbackDiscoverArticles } from "../utils/fallbackArticles";
+import { getCategoryFallbackArticles } from "../utils/fallbackArticles";
 import type { Article } from "../types";
 
 const LocalNews: React.FC = () => {
@@ -63,8 +62,19 @@ const LocalNews: React.FC = () => {
     dislikeComment
   } = useComments();
 
-  // Location and country state
-  const [selectedCountry, setSelectedCountry] = useState<string>("in");
+  // Default to India ('in') so canonical SEO and "Local India" remain accurate for all visitors & crawlers.
+  // Country only switches when the user explicitly selects another region from the dropdown.
+  const [selectedCountry, setSelectedCountry] = useState<string>(() => {
+    try {
+      const explicit = localStorage.getItem("worldnewzs_local_country_manual");
+      if (explicit && SUPPORTED_COUNTRIES.some((c) => c.code === explicit)) {
+        return explicit;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return "in";
+  });
 
   // News articles states
   const [articles, setArticles] = useState<Article[]>([]);
@@ -78,21 +88,8 @@ const LocalNews: React.FC = () => {
   const [followedTopics, setFollowedTopics] = useState<string[]>([]);
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
 
-  // Auto-detect location on mount
-  useEffect(() => {
-    const initLocation = async () => {
-      try {
-        const detected = await detectCountryCode();
-        if (detected) {
-          setSelectedCountry(detected);
-        }
-      } catch (err) {
-        console.error("Location initialization failed:", err);
-        setSelectedCountry("in"); // Fallback
-      }
-    };
-    initLocation();
-  }, []);
+  // Keep default country strictly as India ('in') unless user explicitly chooses another region above.
+  // (Automatic IP geolocation previously switched US visitors and Googlebot crawlers off India.)
 
   // Fetch local news headlines and stream
   const loadData = async (currentPage: number, countryCode: string) => {
@@ -200,7 +197,13 @@ const LocalNews: React.FC = () => {
 
   // Country selector change handler
   const handleCountryChange = (event: SelectChangeEvent) => {
-    setSelectedCountry(event.target.value as string);
+    const nextCode = event.target.value as string;
+    setSelectedCountry(nextCode);
+    try {
+      localStorage.setItem("worldnewzs_local_country_manual", nextCode);
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   // Filtered articles
@@ -212,13 +215,13 @@ const LocalNews: React.FC = () => {
       : articles;
   }, [articles, normalizedSearchTerm]);
 
-  // Derived sections matching signature 2-zone newsroom layout
+  // Derived sections matching signature 2-zone newsroom layout (keep strictly category/region-relevant)
   const leadStory = filteredArticles.length > 0 ? filteredArticles[0] : null;
   const mostReadArticles = useMemo(() => {
     const direct = filteredArticles.slice(1, 6);
     if (direct.length >= 4) return direct;
-    const fallbacks = getCategoryFallbackArticles("Local News");
-    const pool = [...filteredArticles.slice(1), ...fallbacks, ...fallbackDiscoverArticles];
+    const fallbacks = selectedCountry === "in" ? getCategoryFallbackArticles("Local News") : [];
+    const pool = [...filteredArticles.slice(1), ...fallbacks];
     const unique: Article[] = [];
     for (const item of pool) {
       if (item && item.title !== leadStory?.title && !unique.some((u) => u.title === item.title)) {
@@ -227,7 +230,7 @@ const LocalNews: React.FC = () => {
       if (unique.length >= 5) break;
     }
     return unique;
-  }, [filteredArticles, leadStory]);
+  }, [filteredArticles, leadStory, selectedCountry]);
 
   const regionalStream = useMemo(
     () => (filteredArticles.length > 6 ? filteredArticles.slice(6) : []),

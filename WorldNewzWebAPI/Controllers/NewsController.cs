@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Text;
 using System.Linq;
@@ -46,6 +48,47 @@ namespace WorldNewzWebAPI.Controllers
             _geminiApiKey = config["GEMINI_API_KEY"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
         }
 
+        private static bool IsSafeExternalUrl(string rawUrl)
+        {
+            if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)) return false;
+            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
+            if (uri.IsLoopback) return false;
+
+            var host = uri.Host.ToLowerInvariant();
+            if (host == "localhost" || host == "metadata.google.internal" || host.EndsWith(".local")) return false;
+
+            try
+            {
+                var addresses = IPAddress.TryParse(host, out var parsed)
+                    ? new[] { parsed }
+                    : Dns.GetHostAddresses(host);
+
+                foreach (var addr in addresses)
+                {
+                    if (IPAddress.IsLoopback(addr)) return false;
+                    if (addr.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        var bytes = addr.GetAddressBytes();
+                        // Block 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 0.0.0.0/8
+                        if (bytes[0] == 10 || bytes[0] == 127 || bytes[0] == 0) return false;
+                        if (bytes[0] == 169 && bytes[1] == 254) return false;
+                        if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
+                        if (bytes[0] == 192 && bytes[1] == 168) return false;
+                    }
+                    else if (addr.AddressFamily == AddressFamily.InterNetworkV6)
+                    {
+                        if (addr.IsIPv6LinkLocal || addr.IsIPv6SiteLocal || addr.Equals(IPAddress.IPv6Loopback)) return false;
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+
+            return true;
+        }
+
         [HttpGet("discover")]
         public async Task<IActionResult> GetDiscover(
             [FromQuery] string? query = null,
@@ -81,6 +124,8 @@ namespace WorldNewzWebAPI.Controllers
                 var rawArticles = apiResponse?.Articles ?? new List<Article>();
                 
                 var enrichedArticles = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, "Discover");
+                // Trim fullContent from list feed payloads to cut response sizes ~80-90%
+                foreach (var item in enrichedArticles) { item.FullContent = null; }
 
                 // Cache successful discover feed at browser & CDN edge for 5 minutes
                 Response.Headers.CacheControl = "public, max-age=300";
@@ -146,6 +191,8 @@ namespace WorldNewzWebAPI.Controllers
                 var rawArticles = apiResponse?.Articles ?? new List<Article>();
                 
                 var enrichedArticles = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, category ?? "Search");
+                // Trim fullContent from search list payloads
+                foreach (var item in enrichedArticles) { item.FullContent = null; }
 
                 var results = new List<NewsArticleDto>();
                 var resultsWithoutImage = new List<NewsArticleDto>();
@@ -186,6 +233,11 @@ namespace WorldNewzWebAPI.Controllers
             if (string.IsNullOrWhiteSpace(url))
             {
                 return BadRequest(new { error = "URL is required" });
+            }
+
+            if (!IsSafeExternalUrl(url))
+            {
+                return BadRequest(new { error = "Invalid or disallowed target URL." });
             }
 
             try
@@ -323,6 +375,7 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpPost("admin/pre-enrich")]
+        [AdminAuthorize]
         public async Task<IActionResult> TriggerPreEnrichment([FromQuery] int count = 5)
         {
             try
@@ -337,6 +390,7 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpPost("admin/refresh-all")]
+        [AdminAuthorize]
         public async Task<IActionResult> TriggerRefreshAll([FromServices] NewsService newsService, [FromQuery] int count = 5)
         {
             try
@@ -511,6 +565,7 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpPost("enriched")]
+        [AdminAuthorize]
         public async Task<IActionResult> CreateEnrichedArticle([FromBody] EnrichedArticle article)
         {
             if (article == null || string.IsNullOrWhiteSpace(article.Url))
@@ -539,6 +594,7 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpPut("enriched")]
+        [AdminAuthorize]
         public async Task<IActionResult> UpdateEnrichedArticle([FromBody] EnrichedArticle article)
         {
             if (article == null || string.IsNullOrWhiteSpace(article.Url))
@@ -577,6 +633,7 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpDelete("enriched")]
+        [AdminAuthorize]
         public async Task<IActionResult> DeleteEnrichedArticle([FromQuery] string url)
         {
             if (string.IsNullOrWhiteSpace(url)) return BadRequest(new { error = "URL is required" });

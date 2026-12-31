@@ -65,8 +65,9 @@ const PollsHistory: React.FC = () => {
   }, []);
 
   const loadStorage = async () => {
+    if (!adminToken) return;
     try {
-      const res = await fetchDbStorage();
+      const res = await fetchDbStorage(adminToken);
       setStorageInfo(res.data);
     } catch (err) {
       console.error("Failed to load database storage details:", err);

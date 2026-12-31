@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WorldNewzWebAPI.Data;
 using WorldNewzWebAPI.Models;
+using WorldNewzWebAPI.Services;
 using Microsoft.Extensions.Logging;
 
 namespace WorldNewzWebAPI.Extensions
@@ -21,13 +22,13 @@ namespace WorldNewzWebAPI.Extensions
                 }
                 else
                 {
-                    Console.WriteLine($"✓ {envVar} loaded: {value.Substring(0, Math.Min(5, value.Length))}...");
+                    Console.WriteLine($"✓ {envVar} loaded");
                 }
             }
 
             if (missingVars.Count > 0)
             {
-                Console.WriteLine($"⚠️ WARNING: Missing required environment variables: {string.Join(", ", missingVars)}. The app will fall back to the free Saurav Tech NewsAPI mirror.");
+                Console.WriteLine($"⚠️ WARNING: Missing required environment variables: {string.Join(", ", missingVars)}. Configure NEWS_API_KEY, WORLDNEWS_API_KEY, or GNEWS_API_KEY in .env for live news feeds (database cache fallback remains active).");
             }
         }
 
@@ -67,6 +68,62 @@ namespace WorldNewzWebAPI.Extensions
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "❌ UserPollsDbContext EnsureCreated failed.");
+                }
+
+                // Ensure AdminAccounts table exists on PostgreSQL as well (SQLite is handled by EnsureCreated)
+                try
+                {
+                    if (userDb.Database.ProviderName != null && userDb.Database.ProviderName.Contains("PostgreSQL"))
+                    {
+                        SafeExecuteSql(userDb, @"
+                            CREATE TABLE IF NOT EXISTS ""AdminAccounts"" (
+                                ""Id"" SERIAL PRIMARY KEY,
+                                ""Username"" VARCHAR(100) NOT NULL,
+                                ""NormalizedUsername"" VARCHAR(100) NOT NULL UNIQUE,
+                                ""RecoveryEmail"" VARCHAR(200) NOT NULL DEFAULT '',
+                                ""NormalizedRecoveryEmail"" VARCHAR(200) NOT NULL DEFAULT '',
+                                ""PasswordHash"" VARCHAR(512) NOT NULL,
+                                ""TokenVersion"" INTEGER NOT NULL DEFAULT 1,
+                                ""FailedLoginAttempts"" INTEGER NOT NULL DEFAULT 0,
+                                ""LockoutUntilUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""ResetTokenHash"" VARCHAR(128) NULL,
+                                ""ResetTokenExpiresAtUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""ResetTokenUsed"" BOOLEAN NOT NULL DEFAULT FALSE,
+                                ""LastLoginAtUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""CreatedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL,
+                                ""UpdatedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL
+                            );
+                        ", "AdminAccounts", logger);
+                    }
+                    else if (userDb.Database.ProviderName != null && userDb.Database.ProviderName.Contains("Sqlite"))
+                    {
+                        SafeExecuteSql(userDb, @"
+                            CREATE TABLE IF NOT EXISTS ""AdminAccounts"" (
+                                ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
+                                ""Username"" TEXT NOT NULL,
+                                ""NormalizedUsername"" TEXT NOT NULL UNIQUE,
+                                ""RecoveryEmail"" TEXT NOT NULL DEFAULT '',
+                                ""NormalizedRecoveryEmail"" TEXT NOT NULL DEFAULT '',
+                                ""PasswordHash"" TEXT NOT NULL,
+                                ""TokenVersion"" INTEGER NOT NULL DEFAULT 1,
+                                ""FailedLoginAttempts"" INTEGER NOT NULL DEFAULT 0,
+                                ""LockoutUntilUtc"" TEXT NULL,
+                                ""ResetTokenHash"" TEXT NULL,
+                                ""ResetTokenExpiresAtUtc"" TEXT NULL,
+                                ""ResetTokenUsed"" INTEGER NOT NULL DEFAULT 0,
+                                ""LastLoginAtUtc"" TEXT NULL,
+                                ""CreatedAtUtc"" TEXT NOT NULL,
+                                ""UpdatedAtUtc"" TEXT NOT NULL
+                            );
+                        ", "AdminAccounts (SQLite)", logger);
+                    }
+
+                    var adminAuth = scope.ServiceProvider.GetRequiredService<AdminAuthService>();
+                    adminAuth.EnsureSeededOrResetAsync(userDb).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "❌ AdminAccounts initialization failed.");
                 }
 
                 // Verify and create tables for PostgreSQL if provider matches

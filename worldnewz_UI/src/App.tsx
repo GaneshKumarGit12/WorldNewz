@@ -217,7 +217,9 @@ const App: React.FC = () => {
   }, []);
 
   const isDark = mode === "dark";
+  const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const hideAmazonStrip =
+    isAdminRoute ||
     location.pathname === "/amazon-products" ||
     location.pathname === "/amazon-proudcts" ||
     location.pathname === "/deals";
@@ -234,43 +236,49 @@ const App: React.FC = () => {
       <JSONLDWebSite />
       <JSONLDOrganization />
 
-      {/* Deals Strip (hidden on the Deals Hub itself to avoid redundant banner chrome) */}
+      {/* Deals Strip (hidden on the Deals Hub and Admin Portal) */}
       {!hideAmazonStrip && <AmazonStrip />}
 
-      {/* Header AppBar */}
-      <Header
-        isDark={isDark}
-        toggleMode={toggleMode}
-        bookmarksCount={bookmarks.length}
-        totalComments={totalComments}
-        hideBadgesInGame={hideBadgesInGame}
-        onMenuClick={handleMenuClick}
-        onMenuClose={handleMenuClose}
-        anchorEl={anchorEl}
-        menuOpen={menuOpen}
-        onDrawerOpen={() => setDrawerOpen(true)}
-      />
+      {/* Header AppBar (hidden on standalone Admin Portal to eliminate wasted chrome) */}
+      {!isAdminRoute && (
+        <Header
+          isDark={isDark}
+          toggleMode={toggleMode}
+          bookmarksCount={bookmarks.length}
+          totalComments={totalComments}
+          hideBadgesInGame={hideBadgesInGame}
+          onMenuClick={handleMenuClick}
+          onMenuClose={handleMenuClose}
+          anchorEl={anchorEl}
+          menuOpen={menuOpen}
+          onDrawerOpen={() => setDrawerOpen(true)}
+        />
+      )}
 
       {/* Mobile Drawer */}
-      <MobileDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        categoriesOpen={drawerCategoriesOpen}
-        onCategoriesToggle={() => setDrawerCategoriesOpen(!drawerCategoriesOpen)}
-        isDark={isDark}
-      />
+      {!isAdminRoute && (
+        <MobileDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          categoriesOpen={drawerCategoriesOpen}
+          onCategoriesToggle={() => setDrawerCategoriesOpen(!drawerCategoriesOpen)}
+          isDark={isDark}
+        />
+      )}
 
       {/* Sticky Search bar and category chips */}
-      <SearchBar
-        searchTerm={searchTerm}
-        onSearchChange={handleSearchChange}
-        onSearchSubmit={handleSearchSubmit}
-        onVoiceSearch={handleVoiceSearch}
-        onCopilotSearch={handleCopilotSearch}
-        isDark={isDark}
-        hideSearchInGame={hideSearchInGame}
-        hideBadgesInGame={hideBadgesInGame}
-      />
+      {!isAdminRoute && (
+        <SearchBar
+          searchTerm={searchTerm}
+          onSearchChange={handleSearchChange}
+          onSearchSubmit={handleSearchSubmit}
+          onVoiceSearch={handleVoiceSearch}
+          onCopilotSearch={handleCopilotSearch}
+          isDark={isDark}
+          hideSearchInGame={hideSearchInGame}
+          hideBadgesInGame={hideBadgesInGame}
+        />
+      )}
 
       {/* Page Content */}
       <Box
@@ -283,16 +291,20 @@ const App: React.FC = () => {
         <Outlet context={{ searchTerm }} />
       </Box>
 
-      {/* Footer and Cookie Banner */}
-      <Suspense fallback={null}>
-        <Footer />
-      </Suspense>
-      <Suspense fallback={null}>
-        <CookieConsent />
-      </Suspense>
+      {/* Footer and Cookie Banner (hidden on Admin Portal) */}
+      {!isAdminRoute && (
+        <Suspense fallback={null}>
+          <Footer />
+        </Suspense>
+      )}
+      {!isAdminRoute && (
+        <Suspense fallback={null}>
+          <CookieConsent />
+        </Suspense>
+      )}
 
       {/* Push Notifications Banner */}
-      {showPushBanner && (
+      {!isAdminRoute && showPushBanner && (
         <PushNotificationBanner
           onEnable={handleEnablePush}
           onDismiss={handleDismissPush}
@@ -301,10 +313,10 @@ const App: React.FC = () => {
       )}
 
       {/* Back to Top */}
-      <BackToTop show={showBackToTop} onClick={handleBackToTop} />
+      {!isAdminRoute && <BackToTop show={showBackToTop} onClick={handleBackToTop} />}
 
-      {/* Global Site-Wide Assistant Widget (Hidden inside fullscreen DVCubie2026 arena to avoid blocking mobile controls) */}
-      {location.pathname !== "/games/dvcubie2026" && (
+      {/* Global Site-Wide Assistant Widget (Hidden inside fullscreen DVCubie2026 arena and Admin Portal) */}
+      {!isAdminRoute && location.pathname !== "/games/dvcubie2026" && (
         <Suspense fallback={null}>
           <WorldNewzAssistant />
         </Suspense>

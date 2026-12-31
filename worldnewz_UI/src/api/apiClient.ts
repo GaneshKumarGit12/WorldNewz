@@ -235,12 +235,21 @@ export const submitContactForm = (data: { name: string; email: string; subject: 
 
 export const performGeminiSearch = (query: string) => apiClient.post("/news/gemini-search", { query });
 
-export const fetchFacebookSettings = () => apiClient.get("/facebooksettings");
-export const fetchFacebookPages = (userAccessToken: string) => apiClient.post("/facebooksettings/fetch-pages", { userAccessToken });
-export const saveFacebookSettings = (settings: any[]) => apiClient.post("/facebooksettings/save", settings);
-export const toggleFacebookPage = (pageId: string) => apiClient.post(`/facebooksettings/toggle/${pageId}`);
-export const deleteFacebookPage = (pageId: string) => apiClient.delete(`/facebooksettings/${pageId}`);
-export const testFacebookPost = (pageId: string) => apiClient.post(`/facebooksettings/test/${pageId}`);
+const getStoredAdminAuthConfig = () => {
+  try {
+    const token = typeof window !== "undefined" ? window.localStorage.getItem("adminToken") : null;
+    return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+  } catch {
+    return {};
+  }
+};
+
+export const fetchFacebookSettings = () => apiClient.get("/facebooksettings", getStoredAdminAuthConfig());
+export const fetchFacebookPages = (userAccessToken: string) => apiClient.post("/facebooksettings/fetch-pages", { userAccessToken }, getStoredAdminAuthConfig());
+export const saveFacebookSettings = (settings: any[]) => apiClient.post("/facebooksettings/save", settings, getStoredAdminAuthConfig());
+export const toggleFacebookPage = (pageId: string) => apiClient.post(`/facebooksettings/toggle/${pageId}`, {}, getStoredAdminAuthConfig());
+export const deleteFacebookPage = (pageId: string) => apiClient.delete(`/facebooksettings/${pageId}`, getStoredAdminAuthConfig());
+export const testFacebookPost = (pageId: string) => apiClient.post(`/facebooksettings/test/${pageId}`, {}, getStoredAdminAuthConfig());
 
 // New Category feeds
 export const fetchServices = (params?: SearchParams) => apiClient.get("/news/services", { params });
@@ -552,27 +561,96 @@ export interface DbStorageResponse {
 export interface AdminLoginResponse {
   success: boolean;
   token: string;
+  expiresAt?: string;
+  username?: string;
+  recoveryEmailMasked?: string;
 }
+
+export interface AdminProfileResponse {
+  username: string;
+  recoveryEmail: string;
+  recoveryEmailMasked: string;
+  tokenVersion: number;
+  failedLoginAttempts: number;
+  lastLoginAtUtc?: string | null;
+  updatedAtUtc: string;
+  emailDeliveryConfigured: boolean;
+  emailTransport: string;
+}
+
+const adminAuthHeaders = (token: string) => ({
+  headers: { Authorization: `Bearer ${token}` },
+});
 
 export const adminLogin = (username: string, password: string) =>
   apiClient.post<AdminLoginResponse>("/admin/login", { username, password });
 
-export const fetchDbStorage = () =>
-  apiClient.get<DbStorageResponse>("/admin/storage");
+export const fetchAdminMe = (token: string) =>
+  apiClient.get<AdminProfileResponse>("/admin/me", adminAuthHeaders(token));
+
+export const adminForgotUsername = (recoveryEmail: string) =>
+  apiClient.post<{ success: boolean; message: string; emailConfigured?: boolean }>("/admin/forgot-username", { recoveryEmail });
+
+export const adminForgotPassword = (identifier: string) =>
+  apiClient.post<{ success: boolean; message: string; emailConfigured?: boolean }>("/admin/forgot-password", { identifier });
+
+export const adminResetPassword = (token: string, newPassword: string, confirmPassword: string) =>
+  apiClient.post<{ success: boolean; message: string }>("/admin/reset-password", { token, newPassword, confirmPassword });
+
+export const adminChangePassword = (currentPassword: string, newPassword: string, confirmPassword: string, token: string) =>
+  apiClient.post<{ success: boolean; message: string; token: string; expiresAt: string }>(
+    "/admin/change-password",
+    { currentPassword, newPassword, confirmPassword },
+    adminAuthHeaders(token)
+  );
+
+export const adminUpdateAccount = (currentPassword: string, newUsername: string | undefined, newRecoveryEmail: string | undefined, token: string) =>
+  apiClient.put<{ success: boolean; message: string; username: string; recoveryEmail: string; token?: string; expiresAt?: string }>(
+    "/admin/account",
+    { currentPassword, newUsername, newRecoveryEmail },
+    adminAuthHeaders(token)
+  );
+
+export const fetchDbStorage = (token: string) =>
+  apiClient.get<DbStorageResponse>("/admin/storage", adminAuthHeaders(token));
+
+export const fetchAdminPollHistory = (token: string) =>
+  apiClient.get<PollSubmissionHistoryItem[]>("/admin/poll-history", adminAuthHeaders(token));
+
+export const fetchAdminQuizHistory = (token: string) =>
+  apiClient.get<QuizSubmissionHistoryItem[]>("/admin/quiz-history", adminAuthHeaders(token));
+
+export const fetchAdminSettingsStatus = (token: string) =>
+  apiClient.get<{
+    items: Array<{ key: string; label: string; group: string; configured: boolean }>;
+    activeEmailTransport: string;
+    emailDeliveryConfigured: boolean;
+  }>("/admin/settings/status", adminAuthHeaders(token));
+
+export const fetchAdminAnalytics = (section: string, token: string, params?: Record<string, string | number>) =>
+  apiClient.get<any>(`/admin/analytics/${section}`, {
+    ...adminAuthHeaders(token),
+    params,
+  });
+
+export const triggerAdminRefreshAll = (token: string) =>
+  apiClient.post("/news/admin/refresh-all", {}, adminAuthHeaders(token));
+
+export const triggerAdminPreEnrich = (token: string) =>
+  apiClient.post("/news/admin/pre-enrich", {}, adminAuthHeaders(token));
+
+export const exportAdminReport = (section: string, format: "csv" | "json", days: number, token: string) =>
+  apiClient.get(`/admin/analytics/export`, {
+    ...adminAuthHeaders(token),
+    params: { section, format, days },
+    responseType: "blob",
+  });
 
 export const deleteQuizHistory = (id: number, token: string) =>
-  apiClient.delete(`/admin/quiz-history/${id}`, {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
+  apiClient.delete(`/admin/quiz-history/${id}`, adminAuthHeaders(token));
 
 export const deletePollHistory = (id: number, token: string) =>
-  apiClient.delete(`/admin/poll-history/${id}`, {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
+  apiClient.delete(`/admin/poll-history/${id}`, adminAuthHeaders(token));
 
 // --- MovieDB API Types & Clients ---
 export interface MovieDbItem {

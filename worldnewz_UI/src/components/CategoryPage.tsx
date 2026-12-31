@@ -500,7 +500,7 @@ const CategoryPage: React.FC<CategoryPageProps> = ({
               </Typography>
               <span>/</span>
               <Typography component="span" sx={{ color: "var(--color-ink-tertiary)", display: { xs: "none", sm: "inline" } }}>
-                Sunday, Nov 22, 2026 • 18:42 UTC
+                {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} • {new Date().toISOString().slice(11, 16)} UTC
               </Typography>
             </Box>
 
@@ -548,7 +548,7 @@ const CategoryPage: React.FC<CategoryPageProps> = ({
                     display: { xs: "none", sm: "inline" },
                   }}
                 >
-                  14 correspondents reporting
+                  Verified feed
                 </Typography>
                 <Typography component="span" sx={{ color: "var(--color-border-divider)", display: { xs: "none", sm: "inline" } }}>|</Typography>
                 <Typography
@@ -560,7 +560,7 @@ const CategoryPage: React.FC<CategoryPageProps> = ({
                     fontWeight: 700,
                   }}
                 >
-                  42 DISPATCHES TODAY
+                  {filteredArticles.length} STORIES LOADED
                 </Typography>
               </Box>
 

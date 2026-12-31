@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
@@ -24,6 +26,7 @@ namespace WorldNewzWebAPI.Services
         private readonly HttpClient _httpClient;
         private readonly IMemoryCache _cache;
         private readonly WorldNewsDbContext _db;
+        private readonly ApiTelemetryService _telemetry;
         private static readonly object _lock = new object();
         private static DateTime? _newsApiSuspendedUntil = null;
         private static DateTime? _worldNewsApiSuspendedUntil = null;
@@ -34,13 +37,20 @@ namespace WorldNewzWebAPI.Services
         private readonly string? _newsApiKey;
         private readonly string? _worldNewsApiKey;
 
-        public NewsApiService(HttpClient httpClient, IMemoryCache cache, WorldNewsDbContext db)
+        public NewsApiService(HttpClient httpClient, IMemoryCache cache, WorldNewsDbContext db, ApiTelemetryService telemetry)
         {
             _httpClient = httpClient;
             _cache = cache;
             _db = db;
+            _telemetry = telemetry;
             _newsApiKey = Environment.GetEnvironmentVariable("NEWS_API_KEY");
             _worldNewsApiKey = Environment.GetEnvironmentVariable("WORLDNEWS_API_KEY");
+        }
+
+        private static string RedactApiKey(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return string.Empty;
+            return Regex.Replace(url, @"(apiKey|api-key|apikey)=[^&]+", "$1=[REDACTED]", RegexOptions.IgnoreCase);
         }
 
         private static string GetActiveProvider()
@@ -141,7 +151,7 @@ namespace WorldNewzWebAPI.Services
                 if (q.Contains("opinion") || q.Contains("editorial") || q.Contains("perspective")) return "Opinion";
                 if (q.Contains("trending") || q.Contains("viral") || q.Contains("meme")) return "Trending";
                 if (q.Contains("podcast") || q.Contains("video") || q.Contains("interview")) return "Podcasts-Videos";
-                if (q.Contains("telangana") || q.Contains("hyderabad") || q.Contains("local")) return "Local News";
+                if (q.Contains("telangana") || q.Contains("hyderabad") || q.Contains("india") || q.Contains("delhi") || q.Contains("mumbai") || q.Contains("bengaluru")) return "Local News";
                 if (q.Contains("service") || q.Contains("consultant") || q.Contains("saas")) return "Services";
                 if (q.Contains("gaming") || q.Contains("e-sports") || q.Contains("xbox") || q.Contains("playstation")) return "Gaming";
                 if (q.Contains("cartoon") || q.Contains("anime") || q.Contains("manga")) return "Cartoons";
@@ -171,7 +181,7 @@ namespace WorldNewzWebAPI.Services
             {
                 "technology" => new[] { "ai", "tech", "software", "chip", "apple", "google", "microsoft", "openai", "nvidia", "tesla", "spacex", "cyber", "cloud", "data", "robot", "phone", "app" },
                 "business" => new[] { "business", "market", "company", "merger", "billion", "million", "earnings", "bank", "jpmorgan", "ceo", "economy", "tax", "trade", "deal", "revenue", "startup", "corp", "stock" },
-                "politics" => new[] { "politic", "trump", "president", "mayor", "government", "senate", "congress", "election", "policy", "law", "minister", "israel", "iran", "war", "diplom", "tariff", "court", "attorney" },
+                "politics" => new[] { "politic", "trump", "president", "government", "senate", "congress", "parliament", "election", "policy", "minister", "israel", "iran", "diplom", "tariff", "legislation", "bipartisan", "white house", "foreign policy", "prime minister" },
                 "science-health" => new[] { "science", "health", "medical", "study", "research", "superconduct", "physics", "space", "nasa", "climate", "energy", "cancer", "vaccine", "brain", "disease", "fda", "patient" },
                 "sports" => new[] { "sport", "football", "soccer", "cricket", "nba", "nfl", "tennis", "match", "league", "player", "coach", "goal", "tournament", "olympic", "championship" },
                 "money" => new[] { "money", "finance", "bank", "tax", "rate", "fed", "inflation", "invest", "stock", "bond", "dollar", "crypto", "bitcoin", "saving", "mortgage", "wealth", "budget" },
@@ -188,7 +198,7 @@ namespace WorldNewzWebAPI.Services
                 "opinion" => new[] { "opinion", "editorial", "column", "commentary", "perspective", "why ", "should ", "must " },
                 "trending" => new[] { "viral", "trend", "social", "elon", "musk", "trump", "ai", "tesla", "spacex", "breaking" },
                 "podcasts-videos" => new[] { "podcast", "video", "interview", "watch", "listen", "youtube", "episode", "clip" },
-                "local-news" => new[] { "india", "hyderabad", "telangana", "delhi", "mumbai", "nyc", "city", "mayor", "local", "state" },
+                "local-news" => new[] { "india", "indian", "hyderabad", "telangana", "delhi", "new delhi", "mumbai", "bengaluru", "bangalore", "chennai", "kolkata", "pune", "maharashtra", "karnataka", "tamil nadu", "kerala", "gujarat", "andhra", "bjp", "modi", "rbi", "isro", "rupee", "ndtv", "hindu", "times of india", "indian express", "lok sabha" },
                 _ => Array.Empty<string>()
             };
         }
@@ -238,6 +248,7 @@ namespace WorldNewzWebAPI.Services
                             articles = articlesJson
                         };
 
+                        _telemetry.RecordProviderCall("DBFallback", true, 200, 0);
                         return new NewsApiFetchResult(true, JsonSerializer.Serialize(responseObj), 200);
                     }
                 }
@@ -308,18 +319,8 @@ namespace WorldNewzWebAPI.Services
                                 .Select(x => x.Article)
                                 .ToList();
 
-                            // Only pad with recent global verified briefings if category-specific count is very small
-                            if (keywordMatches.Count >= 3)
-                            {
-                                matched = keywordMatches;
-                            }
-                            else
-                            {
-                                var usedUrls = new HashSet<string>(keywordMatches.Select(m => m.Url), StringComparer.OrdinalIgnoreCase);
-                                matched = keywordMatches
-                                    .Concat(cleanEnriched.Where(e => !usedUrls.Contains(e.Url)))
-                                    .ToList();
-                            }
+                            // Do NOT pad category feeds with unrelated global articles (prevents non-India / non-politics leakage)
+                            matched = keywordMatches;
                         }
                         else
                         {
@@ -349,6 +350,7 @@ namespace WorldNewzWebAPI.Services
                             articles = articlesJson
                         };
 
+                        _telemetry.RecordProviderCall("DBFallback", true, 200, 0);
                         return new NewsApiFetchResult(true, JsonSerializer.Serialize(responseObj), 200);
                     }
                 }
@@ -415,13 +417,25 @@ namespace WorldNewzWebAPI.Services
                 }
             }
 
+            var backupEnabled = string.Equals(Environment.GetEnvironmentVariable("ENABLE_SAURAVTECH_BACKUP"), "true", StringComparison.OrdinalIgnoreCase);
             if (!result.Success)
             {
-                Console.WriteLine("[NewsApiService] Primary/Fallback API providers failed. Trying SauravTech backup...");
-                var backupResult = await TrySauravTechBackupAsync(context);
-                if (backupResult.Success)
+                if (backupEnabled)
                 {
-                    result = backupResult;
+                    Console.WriteLine("[NewsApiService] Primary/Fallback API providers failed. Trying SauravTech backup...");
+                    var backupResult = await TrySauravTechBackupAsync(context);
+                    if (backupResult.Success)
+                    {
+                        result = backupResult;
+                    }
+                    else
+                    {
+                        var dbFallback = await GetDatabaseFallbackResult(context);
+                        if (dbFallback.Success)
+                        {
+                            result = dbFallback;
+                        }
+                    }
                 }
                 else
                 {
@@ -495,12 +509,16 @@ namespace WorldNewzWebAPI.Services
 
             if (combinedArticlesList.Count == 0)
             {
-                Console.WriteLine("[NewsApiService] Combined news list is empty. Trying SauravTech backup...");
-                var backupResult = await TrySauravTechBackupAsync(context);
-                if (backupResult.Success)
+                var backupEnabled = string.Equals(Environment.GetEnvironmentVariable("ENABLE_SAURAVTECH_BACKUP"), "true", StringComparison.OrdinalIgnoreCase);
+                if (backupEnabled)
                 {
-                    _cache.Set(cacheKey, backupResult, TimeSpan.FromMinutes(60));
-                    return backupResult;
+                    Console.WriteLine("[NewsApiService] Combined news list is empty. Trying SauravTech backup...");
+                    var backupResult = await TrySauravTechBackupAsync(context);
+                    if (backupResult.Success)
+                    {
+                        _cache.Set(cacheKey, backupResult, TimeSpan.FromMinutes(60));
+                        return backupResult;
+                    }
                 }
 
                 var dbFallback = await GetDatabaseFallbackResult(context);
@@ -562,21 +580,29 @@ namespace WorldNewzWebAPI.Services
                 url = $"https://newsapi.org/v2/top-headlines?{langParam}&{pageParam}";
             }
 
-            Console.WriteLine($"[NewsAPI URL] {url}");
+            Console.WriteLine($"[NewsAPI URL] {RedactApiKey(url)}");
 
+            var sw = Stopwatch.StartNew();
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             // Required User-Agent by NewsAPI
             request.Headers.Add("User-Agent", "WorldNewzWebAPI/1.0");
             
             var response = await _httpClient.SendAsync(request);
+            sw.Stop();
             var responseBody = await response.Content.ReadAsStringAsync();
+            _telemetry.RecordProviderCall("NewsAPI", response.IsSuccessStatusCode, (int)response.StatusCode, sw.ElapsedMilliseconds);
 
             if (!response.IsSuccessStatusCode)
             {
+                if ((int)response.StatusCode == 429 || (int)response.StatusCode == 402)
+                    _telemetry.SetProviderSuspension("NewsAPI", DateTime.UtcNow.AddHours(1));
+                else if ((int)response.StatusCode == 401 || (int)response.StatusCode == 403 || (int)response.StatusCode == 500)
+                    _telemetry.SetProviderSuspension("NewsAPI", DateTime.UtcNow.AddHours(24));
                 return new NewsApiFetchResult(false, responseBody, (int)response.StatusCode);
             }
 
-            return new NewsApiFetchResult(true, AddQueryUsedField(responseBody, url), (int)response.StatusCode);
+            _telemetry.SetProviderSuspension("NewsAPI", null);
+            return new NewsApiFetchResult(true, AddQueryUsedField(responseBody, RedactApiKey(url)), (int)response.StatusCode);
         }
 
         private async Task<NewsApiFetchResult> TrySauravTechBackupAsync(NewsQueryContext context)
@@ -621,13 +647,21 @@ namespace WorldNewzWebAPI.Services
                 }
 
                 var country = string.Equals(context.Country, "in", StringComparison.OrdinalIgnoreCase) ? "in" : "us";
+                if (!string.IsNullOrEmpty(context.Query) && (context.Query.Contains("India", StringComparison.OrdinalIgnoreCase) || context.Query.Contains("Hyderabad", StringComparison.OrdinalIgnoreCase) || context.Query.Contains("Telangana", StringComparison.OrdinalIgnoreCase)))
+                {
+                    country = "in";
+                    cat = "general";
+                }
                 var url = $"https://saurav.tech/NewsAPI/top-headlines/category/{cat}/{country}.json";
 
                 Console.WriteLine($"[SauravTech NewsAPI Backup URL] {url}");
 
+                var sw = Stopwatch.StartNew();
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 var response = await _httpClient.SendAsync(request);
+                sw.Stop();
                 var responseBody = await response.Content.ReadAsStringAsync();
+                _telemetry.RecordProviderCall("SauravTech", response.IsSuccessStatusCode, (int)response.StatusCode, sw.ElapsedMilliseconds);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -669,19 +703,27 @@ namespace WorldNewzWebAPI.Services
                 url = $"https://api.worldnewsapi.com/search-news?api-key={_worldNewsApiKey}{textPart}{cty}&language={context.Language ?? "en"}&offset={offset}&number={number}";
             }
 
-            Console.WriteLine($"[WorldNewsAPI URL] {url}");
+            Console.WriteLine($"[WorldNewsAPI URL] {RedactApiKey(url)}");
 
+            var sw = Stopwatch.StartNew();
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             var response = await _httpClient.SendAsync(request);
+            sw.Stop();
             var responseBody = await response.Content.ReadAsStringAsync();
+            _telemetry.RecordProviderCall("WorldNewsAPI", response.IsSuccessStatusCode, (int)response.StatusCode, sw.ElapsedMilliseconds);
 
             if (!response.IsSuccessStatusCode)
             {
+                if ((int)response.StatusCode == 429 || (int)response.StatusCode == 402)
+                    _telemetry.SetProviderSuspension("WorldNewsAPI", DateTime.UtcNow.AddHours(1));
+                else if ((int)response.StatusCode == 401 || (int)response.StatusCode == 403 || (int)response.StatusCode == 500)
+                    _telemetry.SetProviderSuspension("WorldNewsAPI", DateTime.UtcNow.AddHours(24));
                 return new NewsApiFetchResult(false, responseBody, (int)response.StatusCode);
             }
 
+            _telemetry.SetProviderSuspension("WorldNewsAPI", null);
             // Map WorldNewsAPI response to NewsAPI schema
-            return new NewsApiFetchResult(true, MapWorldNewsApiToNewsApiSchema(responseBody, url, context.IsTopHeadlines), (int)response.StatusCode);
+            return new NewsApiFetchResult(true, MapWorldNewsApiToNewsApiSchema(responseBody, RedactApiKey(url), context.IsTopHeadlines), (int)response.StatusCode);
         }
 
         private static string MapWorldNewsApiToNewsApiSchema(string jsonString, string queryUsed, bool isTopHeadlines)

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Caching.Memory;
 using WorldNewzWebAPI.Data;
 using WorldNewzWebAPI.Models;
+using WorldNewzWebAPI.Services;
 
 namespace WorldNewzWebAPI.Controllers
 {
@@ -315,7 +316,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     id = s.Id,
                     name = s.Name,
-                    email = s.Email,
+                    email = AdminAuthService.MaskEmail(s.Email),
                     score = s.Score,
                     coins = s.Coins,
                     percentage = s.Percentage,
@@ -346,7 +347,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     id = s.Id,
                     name = s.Name,
-                    email = s.Email,
+                    email = AdminAuthService.MaskEmail(s.Email),
                     score = s.Score,
                     coins = s.Coins,
                     percentage = s.Percentage,

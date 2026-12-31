@@ -182,6 +182,9 @@ namespace WorldNewzWebAPI.Extensions
             // Singletons
             services.AddSingleton<IFacebookPostQueue, FacebookPostQueue>();
             services.AddSingleton<ISitemapPingService, SitemapPingService>();
+            services.AddSingleton<ApiTelemetryService>();
+            services.AddSingleton<AdminAuthService>();
+            services.AddSingleton<GoogleAnalyticsService>();
 
             // Hosted Services
             services.AddHostedService<FacebookWorkerService>();

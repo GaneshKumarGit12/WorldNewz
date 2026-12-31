@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     if (response.ok) {
       const xml = await response.text();
       res.setHeader('Content-Type', 'application/xml');
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=1800');
+      res.setHeader('Cache-Control', 'public, s-maxage=3600, max-age=3600, stale-while-revalidate=1800');
       return res.status(200).send(xml);
     }
   } catch (error) {

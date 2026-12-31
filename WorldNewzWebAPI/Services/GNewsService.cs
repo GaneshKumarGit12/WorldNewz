@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -20,13 +21,15 @@ namespace WorldNewzWebAPI.Services
         private readonly HttpClient _httpClient;
         private readonly IMemoryCache _cache;
         private readonly ILogger<GNewsService> _logger;
+        private readonly ApiTelemetryService _telemetry;
         private readonly string? _apiKey;
 
-        public GNewsService(HttpClient httpClient, IMemoryCache cache, ILogger<GNewsService> logger)
+        public GNewsService(HttpClient httpClient, IMemoryCache cache, ILogger<GNewsService> logger, ApiTelemetryService telemetry)
         {
             _httpClient = httpClient;
             _cache = cache;
             _logger = logger;
+            _telemetry = telemetry;
             _apiKey = Environment.GetEnvironmentVariable("GNEWS_API_KEY");
         }
 
@@ -46,11 +49,16 @@ namespace WorldNewzWebAPI.Services
                 return cachedList;
             }
 
-            string url = $"https://gnews.io/api/v4/top-headlines?category=general&lang=en&country={countryCode}&max=10&apikey={_apiKey}";
+            // Use 'nation' category for India so GNews returns India-specific national news instead of syndicated global tech/science
+            string gnewsCategory = countryCode == "in" ? "nation" : "general";
+            string url = $"https://gnews.io/api/v4/top-headlines?category={gnewsCategory}&lang=en&country={countryCode}&max=10&apikey={_apiKey}";
+            var sw = Stopwatch.StartNew();
             
             try
             {
                 var response = await _httpClient.GetAsync(url);
+                sw.Stop();
+                _telemetry.RecordProviderCall("GNews", response.IsSuccessStatusCode, (int)response.StatusCode, sw.ElapsedMilliseconds);
                 response.EnsureSuccessStatusCode();
                 var content = await response.Content.ReadAsStringAsync();
                 
@@ -62,6 +70,8 @@ namespace WorldNewzWebAPI.Services
             }
             catch (Exception ex)
             {
+                sw.Stop();
+                _telemetry.RecordProviderCall("GNews", false, null, sw.ElapsedMilliseconds);
                 _logger.LogError(ex, "Failed to fetch top headlines from GNews for country: {Country}", countryCode);
                 throw;
             }
@@ -84,10 +94,13 @@ namespace WorldNewzWebAPI.Services
             }
 
             string url = $"https://gnews.io/api/v4/top-headlines?category=nation&lang=en&country={countryCode}&max=9&page={page}&apikey={_apiKey}";
+            var sw = Stopwatch.StartNew();
             
             try
             {
                 var response = await _httpClient.GetAsync(url);
+                sw.Stop();
+                _telemetry.RecordProviderCall("GNews", response.IsSuccessStatusCode, (int)response.StatusCode, sw.ElapsedMilliseconds);
                 response.EnsureSuccessStatusCode();
                 var content = await response.Content.ReadAsStringAsync();
                 
@@ -99,6 +112,8 @@ namespace WorldNewzWebAPI.Services
             }
             catch (Exception ex)
             {
+                sw.Stop();
+                _telemetry.RecordProviderCall("GNews", false, null, sw.ElapsedMilliseconds);
                 _logger.LogError(ex, "Failed to fetch more local news from GNews for country: {Country}, page: {Page}", countryCode, page);
                 throw;
             }

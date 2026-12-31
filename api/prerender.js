@@ -231,9 +231,9 @@ const PAGE_METADATA = {
     ogType: 'website'
   },
   'local-news': {
-    title: 'Local News – Regional Reporting, Civic Issues & City Events',
-    description: 'Stay updated with regional politics, civic developments, municipal infrastructure, and community news on WorldNewzs Local.',
-    keywords: 'local news, city reports, regional updates, municipal news, civic reporting',
+    title: 'Local News (India) – Regional Reporting, Civic Updates & City News',
+    description: 'Stay updated with India-specific regional news, civic developments, municipal infrastructure, Hyderabad, Telangana, and major Indian metro updates on WorldNewzs.',
+    keywords: 'India local news, Hyderabad news, Telangana news, Delhi news, Mumbai news, Bengaluru news, Indian regional updates',
     canonical: 'https://worldnewzs.in/local-news',
     ogImage: 'https://worldnewzs.in/og-image.png',
     ogType: 'website'
@@ -587,14 +587,14 @@ const CATEGORY_EDITORIAL = {
     ]
   },
   'local-news': {
-    heading: 'Local & Regional News, Civic Updates & Infrastructure',
+    heading: 'Local & Regional India News, Civic Updates & Infrastructure',
     intro: [
-      'WorldNewzs Local News brings together regional civic reporting, municipal policy decisions, urban transit upgrades, weather alerts, and community milestones—with focused coverage of Hyderabad, Telangana, and major Indian metropolitan centers alongside notable US city news.',
-      'Stay connected to hyper-local infrastructure, education boards, economic initiatives, and public service advisories that directly affect day-to-day life.'
+      'WorldNewzs Local News (India) brings together India-focused civic reporting, state policy decisions, urban transit upgrades, weather alerts, and community milestones across Hyderabad, Telangana, Delhi, Mumbai, Bengaluru, Chennai, and Kolkata.',
+      'Stay connected to regional infrastructure, education boards, economic initiatives, and public service advisories across India.'
     ],
-    topics: ['Civic & Municipal Updates', 'Transit & Road Infrastructure', 'Regional Economy & Jobs', 'Local Weather & Alerts', 'Community Events & Culture'],
+    topics: ['Hyderabad & Telangana Updates', 'Major Indian Metro Civic News', 'Regional Economy & Transit', 'India Weather & Alerts', 'State Governance & Infrastructure'],
     faqs: [
-      { q: 'Which regions receive primary local coverage?', a: 'Our local desk prioritizes Hyderabad, Telangana, and major Indian metros alongside broader civic stories.' },
+      { q: 'Which regions are covered in WorldNewzs Local News?', a: 'Our local desk focuses strictly on India — including Hyderabad, Telangana, Delhi, Mumbai, Bengaluru, Chennai, and Kolkata — and lets readers switch countries manually.' },
       { q: 'Where can I check regional transit and commute routes?', a: 'Use our Transportation guide at /transportation and Weather dashboard at /weather.' },
       { q: 'How can readers submit local news tips?', a: 'Share verified tips or civic updates through our Contact Us page at /contact.' }
     ]
@@ -654,7 +654,7 @@ export default async function handler(req, res) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; connect-src 'self' https: wss:; img-src * data: blob: android-webview-video-poster:; style-src 'self' 'unsafe-inline' https:; font-src 'self' data: https:; frame-src 'self' https:; object-src 'none'; media-src * data: blob:;");
 
-  const { id, page, path: queryPath, jobSlug, authorSlug } = req.query;
+  const { id, page, path: queryPath, jobSlug, authorSlug, notFound } = req.query;
   const normalizedPathPage = typeof queryPath === 'string'
     ? queryPath.replace(/^\/+|\/+$/g, '').split('?')[0]
     : '';
@@ -760,6 +760,7 @@ export default async function handler(req, res) {
           <a href="/technology" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Technology</a>
           <a href="/business" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Business</a>
           <a href="/science-health" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Science & Health</a>
+          <a href="/local-news" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Local News (India)</a>
           <a href="/sports" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Sports</a>
           <a href="/money" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Money</a>
           <a href="/weather" style="padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; font-size: 0.9rem;">Weather</a>
@@ -829,7 +830,21 @@ export default async function handler(req, res) {
   };
 
   // Case A: Home Page
-  if (activePage === 'home') {
+  if (notFound === '1' || notFound === 'true') {
+    title = 'Page Not Found | WorldNewzs';
+    description = 'The page you are looking for does not exist or has been moved on WorldNewzs.';
+    robotsMeta = 'noindex, follow';
+    httpStatus = 404;
+    cacheControl = 'public, max-age=300';
+    richFallbackBody = `
+      <article>
+        <h1>404 — Page Not Found</h1>
+        <p style="line-height: 1.75; color: #334155;">Sorry, the page you are looking for does not exist or has been moved.</p>
+        <p><a href="/" style="color: #c83a15; font-weight: bold; text-decoration: none;">&larr; Return to WorldNewzs Top News</a></p>
+      </article>
+      ${buildInternalLinkHub()}
+    `;
+  } else if (activePage === 'home') {
     title = 'WorldNewzs – Your World, Your News | Breaking Headlines & AI Briefings';
     description = 'Stay updated with the latest breaking news in politics, business, technology, health, sports, and world affairs with real-time AI summaries and verified analysis on WorldNewzs.';
     canonical = 'https://worldnewzs.in';

@@ -244,8 +244,12 @@
       "destination": "/api/product-redirect?code=:code"
     },
     {
-      "source": "/(.*)",
+      "source": "/(admin|facebook-settings|read|read-article|games|company|person|topic)(/.*)?",
       "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/prerender?notFound=1"
     }
   ]
 }

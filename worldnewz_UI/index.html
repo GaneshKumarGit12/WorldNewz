@@ -5,7 +5,7 @@
   <script>
     (function() {
       try {
-        var savedTheme = localStorage.getItem('worldnewz_theme');
+        var savedTheme = localStorage.getItem('worldnewzs_theme');
         if (savedTheme) {
           document.documentElement.setAttribute('data-theme', savedTheme);
         } else {
@@ -56,11 +56,6 @@
     "name": "WorldNewzs",
     "url": "https://worldnewzs.in",
     "description": "Stay updated with the latest news in sports, business, technology, health, and more.",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://worldnewzs.in/search?q={search_term_string}",
-      "query-input": "required name=search_term_string"
-    },
     "publisher": {
       "@type": "Organization",
       "name": "WorldNewzs",
@@ -197,6 +192,7 @@
           <li><a href="/technology">Technology, AI & Gadgets</a></li>
           <li><a href="/business">Business & Global Markets</a></li>
           <li><a href="/science-health">Science & Health Research</a></li>
+          <li><a href="/local-news">Local News (India)</a></li>
           <li><a href="/sports">Sports News & Match Scores</a></li>
           <li><a href="/money">Money & Personal Finance</a></li>
           <li><a href="/weather">Weather Forecasts & Radar</a></li>

@@ -32,10 +32,18 @@ namespace WorldNewzWebAPI.Controllers
             _db = db;
         }
 
+        private static string BuildLocalFallbackQuery(string country)
+        {
+            return country.Trim().Equals("in", StringComparison.OrdinalIgnoreCase)
+                ? "(India OR Hyderabad OR Telangana OR Delhi OR Mumbai OR Bengaluru OR Chennai OR Kolkata)"
+                : country.Trim().ToUpperInvariant();
+        }
+
         [HttpGet("gnews-headlines")]
         public async Task<IActionResult> GetGNewsHeadlines([FromQuery] string country = "in")
         {
             if (string.IsNullOrWhiteSpace(country)) country = "in";
+            var label = country.Equals("in", StringComparison.OrdinalIgnoreCase) ? "Local News (India)" : $"Local News ({country.ToUpperInvariant()})";
             
             try
             {
@@ -54,7 +62,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     var context = new NewsQueryContext
                     {
-                        Query = "Telangana OR Hyderabad OR local OR india",
+                        Query = BuildLocalFallbackQuery(country),
                         Country = country,
                         Language = "en",
                         IsTopHeadlines = false,
@@ -66,7 +74,8 @@ namespace WorldNewzWebAPI.Controllers
                     {
                         var apiResponse = JsonSerializer.Deserialize<NewsApiResponse>(fetchResult.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                         var rawArticles = apiResponse?.Articles ?? new List<Article>();
-                        var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, "Local News (India)");
+                        var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, label);
+                        foreach (var item in enriched) item.FullContent = null;
                         if (enriched.Any())
                         {
                             return Ok(new
@@ -137,6 +146,7 @@ namespace WorldNewzWebAPI.Controllers
             if (string.IsNullOrWhiteSpace(country)) country = "in";
             if (page < 1) page = 1;
 
+            var label = country.Equals("in", StringComparison.OrdinalIgnoreCase) ? "Local News (India)" : $"Local News ({country.ToUpperInvariant()})";
             try
             {
                 var articles = await _gnewsService.GetMoreLocalNewsAsync(country, page);
@@ -154,7 +164,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     var context = new NewsQueryContext
                     {
-                        Query = "Telangana OR Hyderabad OR local OR india",
+                        Query = BuildLocalFallbackQuery(country),
                         Country = country,
                         Language = "en",
                         IsTopHeadlines = false,
@@ -166,7 +176,8 @@ namespace WorldNewzWebAPI.Controllers
                     {
                         var apiResponse = JsonSerializer.Deserialize<NewsApiResponse>(fetchResult.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                         var rawArticles = apiResponse?.Articles ?? new List<Article>();
-                        var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, "Local News (India)");
+                        var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, label);
+                        foreach (var item in enriched) item.FullContent = null;
                         if (enriched.Any())
                         {
                             return Ok(new

@@ -34,15 +34,33 @@ builder.Services.AddAppQuartz();
 // Add Compression, Security headers, and HSTS
 builder.Services.AddAppCompressionAndSecurity();
 
-// Add CORS policy
+// Add CORS policy using explicit origin allowlist (prevents arbitrary cross-origin credential access)
+var extraOriginsRaw = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS") ?? builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? "";
+var extraOrigins = extraOriginsRaw
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(o => o.TrimEnd('/').ToLowerInvariant())
+    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.SetIsOriginAllowed(origin => true) // Allow any origin (Vercel, Localhost, etc.)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        policy.SetIsOriginAllowed(origin =>
+        {
+            if (string.IsNullOrWhiteSpace(origin)) return false;
+            if (extraOrigins.Contains(origin.TrimEnd('/').ToLowerInvariant())) return true;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            var host = uri.Host.ToLowerInvariant();
+            return host == "worldnewzs.in"
+                || host == "www.worldnewzs.in"
+                || host == "world-newz.vercel.app"
+                || (host.StartsWith("world-newz-") && host.EndsWith(".vercel.app"))
+                || host == "localhost"
+                || host == "127.0.0.1";
+        })
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
     });
 });
 
@@ -67,6 +85,7 @@ app.UseResponseCompression();
 // Configure custom middleware pipeline
 app.UseAppExceptionHandler(app.Environment);
 app.UseAppSecurityHeaders();
+app.UseAppTelemetry();
 app.UseAppOptimizedETag();
 app.UseAppCacheControl();
 
@@ -82,12 +101,7 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseHsts();
-    // app.UseHttpsRedirection(); // Disabled to prevent 307 preflight CORS redirect failures behind reverse proxy (Render load balancer terminates SSL)
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Worldnewz API v1");
-    });
+    // Swagger UI disabled in production to avoid exposing API schema publicly
 }
 
 app.UseAuthorization();

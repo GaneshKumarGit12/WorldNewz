@@ -1,149 +1,338 @@
-import React, { useState, useEffect } from "react";
-import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import CircularProgress from "@mui/material/CircularProgress";
-import Alert from "@mui/material/Alert";
-import TextField from "@mui/material/TextField";
-import Tabs from "@mui/material/Tabs";
-import Tab from "@mui/material/Tab";
-import Chip from "@mui/material/Chip";
-import LinearProgress from "@mui/material/LinearProgress";
-import Dialog from "@mui/material/Dialog";
-import DialogTitle from "@mui/material/DialogTitle";
-import DialogContent from "@mui/material/DialogContent";
-import DialogActions from "@mui/material/DialogActions";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams, Link as RouterLink } from "react-router-dom";
+import { ThemeProvider } from "@mui/material/styles";
+import {
+  Box,
+  Typography,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  Alert,
+  TextField,
+  Tabs,
+  Tab,
+  Chip,
+  LinearProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  IconButton,
+  Tooltip,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TableContainer,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Drawer,
+  Divider,
+  InputAdornment,
+  useMediaQuery,
+} from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef } from "@mui/x-data-grid";
-import { useTheme } from "@mui/material/styles";
 
 // Icons
+import DashboardIcon from "@mui/icons-material/Dashboard";
+import PeopleIcon from "@mui/icons-material/People";
+import SearchIcon from "@mui/icons-material/Search";
+import ShareIcon from "@mui/icons-material/Share";
+import SpeedIcon from "@mui/icons-material/Speed";
+import CloudDoneIcon from "@mui/icons-material/CloudDone";
+import FactCheckIcon from "@mui/icons-material/FactCheck";
+import BuildIcon from "@mui/icons-material/Build";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LockIcon from "@mui/icons-material/Lock";
 import StorageIcon from "@mui/icons-material/Storage";
 import EmailIcon from "@mui/icons-material/Email";
 import PollIcon from "@mui/icons-material/Poll";
 import QuizIcon from "@mui/icons-material/Quiz";
-import StarsIcon from "@mui/icons-material/Stars";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import DownloadIcon from "@mui/icons-material/Download";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
+import MenuIcon from "@mui/icons-material/Menu";
+import LogoutIcon from "@mui/icons-material/Logout";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ArticleIcon from "@mui/icons-material/Article";
+import TrendingUpIcon from "@mui/icons-material/TrendingUp";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
-// API & SEO
-import { 
-  adminLogin, 
-  fetchDbStorage, 
-  fetchSubscribers, 
-  deleteSubscriber, 
-  fetchPollsHistory, 
-  deletePollHistory, 
-  fetchQuizHistory, 
-  deleteQuizHistory,
-  verifySubscriber,
-  testSmtpSettings
-} from "../api/apiClient";
-import type { 
-  DbStorageResponse, 
-  NewsletterSubscriber, 
-  PollSubmissionHistoryItem, 
-  QuizSubmissionHistoryItem 
-} from "../api/apiClient";
-import { SEOMeta } from "../seo/SEOMeta";
+import { useColorMode } from "../context/ThemeContext";
 import { useToast } from "../context/ToastContext";
+import { SEOMeta } from "../seo/SEOMeta";
+import { getAdminTheme, ADMIN_TOKENS } from "../components/admin/adminTheme";
+import { AdminKpiCard } from "../components/admin/AdminKpiCard";
+import {
+  AdminBarChart,
+  AdminLineChart,
+  AdminPieChart,
+  AdminSeoXYChart,
+  IntegrationNotConnectedAlert,
+} from "../components/admin/AdminCharts";
+import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
+import {
+  adminLogin,
+  fetchAdminMe,
+  adminForgotUsername,
+  adminForgotPassword,
+  adminResetPassword,
+  fetchDbStorage,
+  fetchSubscribers,
+  deleteSubscriber,
+  verifySubscriber,
+  fetchAdminPollHistory,
+  deletePollHistory,
+  fetchAdminQuizHistory,
+  deleteQuizHistory,
+  testSmtpSettings,
+  fetchAdminAnalytics,
+  fetchAdminSettingsStatus,
+  exportAdminReport,
+  triggerAdminRefreshAll,
+  triggerAdminPreEnrich,
+} from "../api/apiClient";
+import type {
+  DbStorageResponse,
+  NewsletterSubscriber,
+  PollSubmissionHistoryItem,
+  QuizSubmissionHistoryItem,
+  AdminProfileResponse,
+} from "../api/apiClient";
+
+type ModuleKey =
+  | "overview"
+  | "audience"
+  | "seo"
+  | "social"
+  | "pages"
+  | "providers"
+  | "quality"
+  | "technical"
+  | "management";
+
+const NAV_ITEMS: Array<{ key: ModuleKey; label: string; icon: React.ReactNode }> = [
+  { key: "overview", label: "Overview", icon: <DashboardIcon /> },
+  { key: "audience", label: "Audience Analytics", icon: <PeopleIcon /> },
+  { key: "seo", label: "SEO Analytics", icon: <SearchIcon /> },
+  { key: "social", label: "Social Media", icon: <ShareIcon /> },
+  { key: "pages", label: "Page Performance", icon: <SpeedIcon /> },
+  { key: "providers", label: "News API Monitoring", icon: <CloudDoneIcon /> },
+  { key: "quality", label: "Content Quality", icon: <FactCheckIcon /> },
+  { key: "technical", label: "Technical Health", icon: <BuildIcon /> },
+  { key: "management", label: "Admin Management", icon: <AdminPanelSettingsIcon /> },
+];
+
+const SIDEBAR_WIDTH = 250;
 
 const AdminDashboard: React.FC = () => {
+  const { mode, toggleMode } = useColorMode();
   const { showToast } = useToast();
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const adminTheme = useMemo(() => getAdminTheme(mode), [mode]);
+  const isMobile = useMediaQuery(adminTheme.breakpoints.down("md"));
 
-  // Auth States
-  const [adminToken, setAdminToken] = useState<string | null>(localStorage.getItem("adminToken"));
-  const [adminUsername, setAdminUsername] = useState<string>("");
-  const [adminPassword, setAdminPassword] = useState<string>("");
+  // Auth & Recovery states
+  const [adminToken, setAdminToken] = useState<string | null>(() => localStorage.getItem("adminToken"));
+  const [profile, setProfile] = useState<AdminProfileResponse | null>(null);
+  const [adminUsername, setAdminUsername] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [authLoading, setAuthLoading] = useState(false);
 
-  // Tab State
-  const [activeTab, setActiveTab] = useState<number>(0); // 0: Subscribers, 1: Polls, 2: Quiz
+  // Unified modal auth view (single sleek popup window for Login, Forgot Username, Forgot Password, Reset)
+  const [authView, setAuthView] = useState<"login" | "forgot-username" | "forgot-password">("login");
+  const [showLoginPwd, setShowLoginPwd] = useState(false);
+  const [forgotUserEmail, setForgotUserEmail] = useState("");
+  const [forgotUserStatus, setForgotUserStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Data States
+  const [forgotPwdId, setForgotPwdId] = useState("");
+  const [forgotPwdStatus, setForgotPwdStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const resetTokenParam = searchParams.get("resetToken");
+  const [resetNewPwd, setResetNewPwd] = useState("");
+  const [resetConfirmPwd, setResetConfirmPwd] = useState("");
+  const [resetStatus, setResetStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+
+  // Navigation & Filters
+  const [activeModule, setActiveModule] = useState<ModuleKey>("overview");
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [days, setDays] = useState<number>(7);
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [autoRefreshSec, setAutoRefreshSec] = useState<number>(0);
+
+  // Module data
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [overviewData, setOverviewData] = useState<any>(null);
+  const [audienceData, setAudienceData] = useState<any>(null);
+  const [seoData, setSeoData] = useState<any>(null);
+  const [socialData, setSocialData] = useState<any>(null);
+  const [pagesData, setPagesData] = useState<any>(null);
+  const [providersData, setProvidersData] = useState<any>(null);
+  const [qualityData, setQualityData] = useState<any>(null);
+  const [techData, setTechData] = useState<any>(null);
+  const [settingsStatus, setSettingsStatus] = useState<any>(null);
+  const [storageInfo, setStorageInfo] = useState<DbStorageResponse | null>(null);
+
+  // Management sub-tabs
+  const [mgmtTab, setMgmtTab] = useState(0); // 0: Account, 1: Subscribers, 2: Polls, 3: Quiz, 4: Config & Actions
   const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([]);
   const [polls, setPolls] = useState<PollSubmissionHistoryItem[]>([]);
   const [quizzes, setQuizzes] = useState<QuizSubmissionHistoryItem[]>([]);
-  const [storageInfo, setStorageInfo] = useState<DbStorageResponse | null>(null);
-  
-  // Loading & Error States
-  const [dataLoading, setDataLoading] = useState<boolean>(false);
-  const [dataError, setDataError] = useState<string | null>(null);
-
-  // Search filter query
-  const [searchQuery, setSearchQuery] = useState<string>("");
-
-  // Delete Confirmation dialog states
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; type: "subscriber" | "poll" | "quiz" } | null>(null);
-  const [deleting, setDeleting] = useState<boolean>(false);
+  const [deleting, setDeleting] = useState(false);
 
-  // SMTP Settings Test States
-  const [smtpTestEmail, setSmtpTestEmail] = useState<string>("");
-  const [smtpTestLoading, setSmtpTestLoading] = useState<boolean>(false);
+  // SMTP Test
+  const [smtpTestEmail, setSmtpTestEmail] = useState("");
+  const [smtpTestLoading, setSmtpTestLoading] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
 
-  // Load storage size (even if unauthenticated, but endpoint might need auth or not; it doesn't strictly need it in AdminController, but let's load it)
-  const loadStorage = async () => {
-    try {
-      const res = await fetchDbStorage();
-      setStorageInfo(res.data);
-    } catch (err) {
-      console.error("Failed to load database storage details:", err);
-    }
-  };
-
-  // Load data depending on the active tab
-  const loadTabData = async (token: string) => {
-    setDataLoading(true);
-    setDataError(null);
-    try {
-      if (activeTab === 0) {
-        const res = await fetchSubscribers(token);
-        setSubscribers(res.data);
-      } else if (activeTab === 1) {
-        const res = await fetchPollsHistory();
-        setPolls(res.data);
-      } else if (activeTab === 2) {
-        const res = await fetchQuizHistory();
-        setQuizzes(res.data);
-      }
-      // Refresh storage info
-      loadStorage();
-    } catch (err: any) {
-      console.error("Error fetching tab data:", err);
-      setDataError("Failed to fetch records. Please verify your authentication session.");
-    } finally {
-      setDataLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadStorage();
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem("adminToken");
+    setAdminToken(null);
+    setProfile(null);
+    setSubscribers([]);
+    setPolls([]);
+    setQuizzes([]);
   }, []);
+
+  const handleUnauthorized = useCallback((err: any) => {
+    if (err?.response?.status === 401) {
+      handleLogout();
+      setLoginError("Your admin session expired or was revoked. Please sign in again.");
+      return true;
+    }
+    return false;
+  }, [handleLogout]);
+
+  const loadProfile = useCallback(async (tok: string) => {
+    try {
+      const res = await fetchAdminMe(tok);
+      setProfile(res.data);
+    } catch (err) {
+      handleUnauthorized(err);
+    }
+  }, [handleUnauthorized]);
+
+  const loadActiveModule = useCallback(async (tok: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      switch (activeModule) {
+        case "overview": {
+          const res = await fetchAdminAnalytics("overview", tok, { days });
+          setOverviewData(res.data);
+          break;
+        }
+        case "audience": {
+          const res = await fetchAdminAnalytics("audience", tok, { days });
+          setAudienceData(res.data);
+          break;
+        }
+        case "seo": {
+          const res = await fetchAdminAnalytics("seo", tok, { days });
+          setSeoData(res.data);
+          break;
+        }
+        case "social": {
+          const res = await fetchAdminAnalytics("social", tok, { days });
+          setSocialData(res.data);
+          break;
+        }
+        case "pages": {
+          const res = await fetchAdminAnalytics("pages", tok, { days, category: categoryFilter });
+          setPagesData(res.data);
+          break;
+        }
+        case "providers": {
+          const res = await fetchAdminAnalytics("news-api-health", tok);
+          setProvidersData(res.data);
+          break;
+        }
+        case "quality": {
+          const res = await fetchAdminAnalytics("content-quality", tok);
+          setQualityData(res.data);
+          break;
+        }
+        case "technical": {
+          const [techRes, storRes] = await Promise.all([
+            fetchAdminAnalytics("technical-health", tok, { days }),
+            fetchDbStorage(tok),
+          ]);
+          setTechData(techRes.data);
+          setStorageInfo(storRes.data);
+          break;
+        }
+        case "management": {
+          const [statusRes, storRes] = await Promise.all([
+            fetchAdminSettingsStatus(tok),
+            fetchDbStorage(tok),
+          ]);
+          setSettingsStatus(statusRes.data);
+          setStorageInfo(storRes.data);
+          if (mgmtTab === 1) {
+            setSubscribers((await fetchSubscribers(tok)).data);
+          } else if (mgmtTab === 2) {
+            setPolls((await fetchAdminPollHistory(tok)).data);
+          } else if (mgmtTab === 3) {
+            setQuizzes((await fetchAdminQuizHistory(tok)).data);
+          }
+          break;
+        }
+      }
+    } catch (err: any) {
+      if (!handleUnauthorized(err)) {
+        setError(err.response?.data?.error || "Failed to load dashboard module data.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [activeModule, days, categoryFilter, mgmtTab, handleUnauthorized]);
 
   useEffect(() => {
     if (adminToken) {
-      loadTabData(adminToken);
+      loadProfile(adminToken);
     }
-  }, [adminToken, activeTab]);
+  }, [adminToken, loadProfile]);
+
+  useEffect(() => {
+    if (adminToken) {
+      loadActiveModule(adminToken);
+    }
+  }, [adminToken, loadActiveModule]);
+
+  useEffect(() => {
+    if (!adminToken || autoRefreshSec <= 0) return;
+    const id = window.setInterval(() => loadActiveModule(adminToken), autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [adminToken, autoRefreshSec, loadActiveModule]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
     setAuthLoading(true);
-
     try {
       const res = await adminLogin(adminUsername, adminPassword);
-      if (res.data && res.data.token) {
+      if (res.data?.token) {
         localStorage.setItem("adminToken", res.data.token);
         setAdminToken(res.data.token);
         setAdminUsername("");
@@ -158,535 +347,499 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminToken");
-    setAdminToken(null);
-    setSubscribers([]);
-    setPolls([]);
-    setQuizzes([]);
+  const handleForgotUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotUserStatus(null);
+    try {
+      const res = await adminForgotUsername(forgotUserEmail);
+      setForgotUserStatus({
+        type: "success",
+        text: res.data.emailConfigured === false
+          ? `${res.data.message} (Note: No email transport is currently configured in .env.)`
+          : res.data.message,
+      });
+    } catch (err: any) {
+      setForgotUserStatus({ type: "error", text: err.response?.data?.error || "Request failed." });
+    }
   };
 
-  // Trigger Delete confirmation
-  const handleDeleteClick = (id: number, type: "subscriber" | "poll" | "quiz") => {
-    setDeleteTarget({ id, type });
-    setDeleteConfirmOpen(true);
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotPwdStatus(null);
+    try {
+      const res = await adminForgotPassword(forgotPwdId);
+      setForgotPwdStatus({
+        type: "success",
+        text: res.data.emailConfigured === false
+          ? `${res.data.message} (Note: No email transport is currently configured in .env.)`
+          : res.data.message,
+      });
+    } catch (err: any) {
+      setForgotPwdStatus({ type: "error", text: err.response?.data?.error || "Request failed." });
+    }
   };
 
-  // Execute delete action
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTokenParam) return;
+    setResetStatus(null);
+    if (resetNewPwd !== resetConfirmPwd) {
+      setResetStatus({ type: "error", text: "Passwords do not match." });
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const res = await adminResetPassword(resetTokenParam, resetNewPwd, resetConfirmPwd);
+      setResetStatus({ type: "success", text: res.data.message });
+      setResetNewPwd("");
+      setResetConfirmPwd("");
+      const next = new URLSearchParams(searchParams);
+      next.delete("resetToken");
+      setTimeout(() => setSearchParams(next, { replace: true }), 1500);
+    } catch (err: any) {
+      setResetStatus({ type: "error", text: err.response?.data?.error || "Reset failed." });
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleExport = async (format: "csv" | "json") => {
+    if (!adminToken) return;
+    const section = activeModule === "providers" ? "providers" : activeModule === "quality" ? "content-quality" : "overview";
+    try {
+      const res = await exportAdminReport(section, format, days, adminToken);
+      const blob = new Blob([res.data]);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `worldnewzs-${section}-${days}d.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${format.toUpperCase()} report.`, "success");
+    } catch {
+      showToast("Failed to export report.", "error");
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget || !adminToken) return;
     setDeleting(true);
     try {
-      const { id, type } = deleteTarget;
-      if (type === "subscriber") {
-        await deleteSubscriber(id, adminToken);
-      } else if (type === "poll") {
-        await deletePollHistory(id, adminToken);
-      } else if (type === "quiz") {
-        await deleteQuizHistory(id, adminToken);
-      }
+      if (deleteTarget.type === "subscriber") await deleteSubscriber(deleteTarget.id, adminToken);
+      else if (deleteTarget.type === "poll") await deletePollHistory(deleteTarget.id, adminToken);
+      else await deleteQuizHistory(deleteTarget.id, adminToken);
+      showToast("Record deleted.", "success");
+      loadActiveModule(adminToken);
     } catch (err: any) {
-      console.error("Delete operation failed:", err);
-      showToast(err.response?.data?.error || "Delete operation failed.", "error");
+      showToast(err.response?.data?.error || "Delete failed.", "error");
     } finally {
-      // Always refresh local state list to synchronize with database
-      loadTabData(adminToken);
-      setDeleteConfirmOpen(false);
-      setDeleteTarget(null);
       setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
-  const handleVerifyClick = async (id: number) => {
+  const handleVerifySubscriber = async (id: number) => {
     if (!adminToken) return;
     try {
       await verifySubscriber(id, adminToken);
-      loadTabData(adminToken);
-    } catch (err: any) {
-      console.error("Manual verification failed:", err);
-      showToast(err.response?.data?.error || "Manual verification failed.", "error");
+      showToast("Subscriber verified.", "success");
+      loadActiveModule(adminToken);
+    } catch {
+      showToast("Verification failed.", "error");
     }
   };
 
   const handleTestSmtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!smtpTestEmail || !adminToken) return;
+    if (!adminToken || !smtpTestEmail) return;
     setSmtpTestLoading(true);
     setSmtpTestResult(null);
     try {
       const res = await testSmtpSettings(smtpTestEmail, adminToken);
       setSmtpTestResult({ success: true, message: res.data.message });
     } catch (err: any) {
-      console.error("SMTP test failed:", err);
-      setSmtpTestResult({ 
-        success: false, 
-        message: err.response?.data?.error || "SMTP verification failed. Connection refused or invalid credentials." 
-      });
+      setSmtpTestResult({ success: false, message: err.response?.data?.error || "Email delivery failed." });
     } finally {
       setSmtpTestLoading(false);
     }
   };
 
-  // Formatting helper for Date Strings
-  const formatDateTime = (dateStr: string) => {
+  const handleRunAdminAction = async (kind: "refresh" | "enrich") => {
+    if (!adminToken) return;
+    setActionBusy(kind);
     try {
-      if (!dateStr) return "N/A";
-      const utcString = dateStr.endsWith("Z") ? dateStr : dateStr + "Z";
-      const dateObj = new Date(utcString);
-      return dateObj.toLocaleString(navigator.language, {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
-    } catch (e) {
-      return dateStr;
+      if (kind === "refresh") await triggerAdminRefreshAll(adminToken);
+      else await triggerAdminPreEnrich(adminToken);
+      showToast(kind === "refresh" ? "All feeds refreshed." : "Pre-enrichment completed.", "success");
+    } catch (err: any) {
+      showToast(err.response?.data?.error || "Action failed.", "error");
+    } finally {
+      setActionBusy(null);
     }
   };
 
-  // Filter lists based on search query
-  const getFilteredSubscribers = () => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return subscribers;
-    return subscribers.filter(s => 
-      s.email.toLowerCase().includes(q) || 
-      s.name.toLowerCase().includes(q) || 
-      s.subscriptionType.toLowerCase().includes(q)
-    );
+  const formatDateTime = (s?: string) => {
+    if (!s) return "N/A";
+    const d = new Date(s.endsWith("Z") ? s : `${s}Z`);
+    return isNaN(d.getTime()) ? s : d.toLocaleString();
   };
 
-  const getFilteredPolls = () => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return polls;
-    return polls.filter(p => 
-      p.name.toLowerCase().includes(q) || 
-      p.email.toLowerCase().includes(q) || 
-      p.status.toLowerCase().includes(q)
-    );
-  };
+  const q = searchQuery.toLowerCase().trim();
+  const filteredSubscribers = subscribers.filter((s) => !q || `${s.email} ${s.name} ${s.subscriptionType}`.toLowerCase().includes(q));
+  const filteredPolls = polls.filter((p) => !q || `${p.name} ${p.email} ${p.status}`.toLowerCase().includes(q));
+  const filteredQuizzes = quizzes.filter((z) => !q || `${z.name} ${z.email} ${z.status}`.toLowerCase().includes(q));
 
-  const getFilteredQuizzes = () => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return quizzes;
-    return quizzes.filter(z => 
-      z.name.toLowerCase().includes(q) || 
-      z.email.toLowerCase().includes(q) || 
-      z.status.toLowerCase().includes(q)
-    );
-  };
-
-
-
-  // Columns Definitions for grids
   const subscriberColumns: GridColDef[] = [
-    { field: "id", headerName: "ID", width: 90 },
-    { 
-      field: "email", 
-      headerName: "Subscriber Email", 
-      flex: 1.5,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {params.value}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "name", 
-      headerName: "Full Name", 
-      flex: 1.2,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2">
-            {params.value || "Anonymous"}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "subscriptionType", 
-      headerName: "Method", 
-      width: 120,
-      renderCell: (params) => {
-        const type = params.value as string;
-        const isGoogle = type?.toLowerCase() === "google";
-        return (
-          <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-            <Chip 
-              label={type} 
-              size="small" 
-              color={isGoogle ? "primary" : "secondary"}
-              variant="outlined"
-              sx={{ fontWeight: 800 }}
-            />
-          </Box>
-        );
-      }
-    },
+    { field: "id", headerName: "ID", width: 70 },
+    { field: "email", headerName: "Email", flex: 1.5 },
+    { field: "name", headerName: "Name", flex: 1 },
+    { field: "subscriptionType", headerName: "Method", width: 110 },
     {
       field: "isVerified",
       headerName: "Status",
-      width: 140,
-      renderCell: (params) => {
-        const verified = params.value as boolean;
-        return (
-          <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-            <Chip 
-              label={verified ? "Verified" : "Pending"} 
-              size="small" 
-              color={verified ? "success" : "warning"}
-              sx={{ fontWeight: 800 }}
-            />
-          </Box>
-        );
-      }
+      width: 110,
+      renderCell: (p) => <Chip size="small" label={p.value ? "Verified" : "Pending"} color={p.value ? "success" : "warning"} />,
     },
-    { 
-      field: "subscribedAt", 
-      headerName: "Subscribed Date", 
-      width: 200,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="caption" color="text.secondary">
-            {formatDateTime(params.value)}
-          </Typography>
-        </Box>
-      )
-    },
+    { field: "subscribedAt", headerName: "Date", width: 180, valueFormatter: (v: any) => formatDateTime(v) },
     {
       field: "actions",
       headerName: "Actions",
-      width: 140,
+      width: 110,
       sortable: false,
-      align: "center",
-      headerAlign: "center",
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1, height: "100%" }}>
-          {!params.row.isVerified && (
-            <Tooltip title="Verify Subscriber Manually">
-              <IconButton
-                id={`verify-subscriber-btn-${params.row.id}`}
-                color="success"
-                size="small"
-                onClick={() => handleVerifyClick(params.row.id)}
-                sx={{ "&:hover": { transform: "scale(1.15)", backgroundColor: "rgba(34, 197, 94, 0.08)" } }}
-                aria-label="Verify subscriber"
-              >
+      renderCell: (p) => (
+        <Box sx={{ display: "flex", gap: 0.5 }}>
+          {!p.row.isVerified && (
+            <Tooltip title="Verify">
+              <IconButton id={`verify-sub-${p.row.id}`} size="small" color="success" onClick={() => handleVerifySubscriber(p.row.id)}>
                 <CheckCircleIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           )}
-          <IconButton
-            id={`delete-subscriber-btn-${params.row.id}`}
-            color="error"
-            size="small"
-            onClick={() => handleDeleteClick(params.row.id, "subscriber")}
-            sx={{ "&:hover": { transform: "scale(1.15)", backgroundColor: "rgba(239, 68, 68, 0.08)" } }}
-            aria-label="Delete subscriber"
-          >
+          <IconButton id={`delete-sub-${p.row.id}`} size="small" color="error" onClick={() => setDeleteTarget({ id: p.row.id, type: "subscriber" })}>
             <DeleteIcon fontSize="small" />
           </IconButton>
         </Box>
-      )
-    }
+      ),
+    },
   ];
 
   const pollColumns: GridColDef[] = [
-    { field: "id", headerName: "ID", width: 90 },
-    { 
-      field: "name", 
-      headerName: "Participant Name", 
-      flex: 1.2,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {params.value}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "email", 
-      headerName: "Email Address", 
-      flex: 1.5,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" color="text.secondary">
-            {params.value}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "percentage", 
-      headerName: "Score %", 
-      width: 120,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" sx={{ fontWeight: 900, color: "primary.main" }}>
-            {params.value}%
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "status", 
-      headerName: "Status", 
-      width: 140,
-      renderCell: (params) => {
-        const status = params.value as string;
-        let color = "#ef4444";
-        let label = "Needs Work";
-        if (status === "Green") {
-          color = "#22c55e";
-          label = "Excellent";
-        } else if (status === "Orange") {
-          color = "#f59e0b";
-          label = "Good";
-        }
-        return (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, height: "100%" }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: color }} />
-            <Typography variant="body2" sx={{ fontWeight: 800, color }}>
-              {label}
-            </Typography>
-          </Box>
-        );
-      }
-    },
-    { 
-      field: "submittedAt", 
-      headerName: "Submission Date", 
-      width: 220,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="caption" color="text.secondary">
-            {formatDateTime(params.value)}
-          </Typography>
-        </Box>
-      )
-    },
+    { field: "id", headerName: "ID", width: 70 },
+    { field: "name", headerName: "Participant", flex: 1 },
+    { field: "email", headerName: "Email", flex: 1.5 },
+    { field: "percentage", headerName: "Score %", width: 100 },
+    { field: "status", headerName: "Status", width: 110 },
+    { field: "submittedAt", headerName: "Submitted", width: 180, valueFormatter: (v: any) => formatDateTime(v) },
     {
-      field: "deleteAction",
+      field: "actions",
       headerName: "Action",
-      width: 100,
+      width: 80,
       sortable: false,
-      align: "center",
-      headerAlign: "center",
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
-          <IconButton
-            id={`delete-poll-btn-${params.row.id}`}
-            color="error"
-            size="small"
-            onClick={() => handleDeleteClick(params.row.id, "poll")}
-            sx={{ "&:hover": { transform: "scale(1.15)", backgroundColor: "rgba(239, 68, 68, 0.08)" } }}
-            aria-label="Delete poll submission"
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      )
-    }
+      renderCell: (p) => (
+        <IconButton id={`delete-poll-${p.row.id}`} size="small" color="error" onClick={() => setDeleteTarget({ id: p.row.id, type: "poll" })}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      ),
+    },
   ];
 
   const quizColumns: GridColDef[] = [
-    { field: "id", headerName: "ID", width: 90 },
-    { 
-      field: "name", 
-      headerName: "Player Name", 
-      flex: 1.2,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {params.value}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "email", 
-      headerName: "Email Address", 
-      flex: 1.5,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" color="text.secondary">
-            {params.value}
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "score", 
-      headerName: "Score", 
-      width: 110,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" sx={{ fontWeight: 800 }}>
-            {params.value} / 10
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "coins", 
-      headerName: "Coins", 
-      width: 120,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Chip
-            icon={<StarsIcon style={{ color: "#ffb300", fontSize: "16px" }} />}
-            label={`${params.value}`}
-            size="small"
-            sx={{ 
-              fontWeight: 800, 
-              color: "warning.main", 
-              borderColor: "rgba(255,179,0,0.3)", 
-              backgroundColor: "rgba(255,179,0,0.04)"
-            }}
-            variant="outlined"
-          />
-        </Box>
-      )
-    },
-    { 
-      field: "percentage", 
-      headerName: "Percentage", 
-      width: 120,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="body2" color="primary.main" sx={{ fontWeight: 800 }}>
-            {params.value}%
-          </Typography>
-        </Box>
-      )
-    },
-    { 
-      field: "submittedAt", 
-      headerName: "Date Play", 
-      width: 200,
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-          <Typography variant="caption" color="text.secondary">
-            {formatDateTime(params.value)}
-          </Typography>
-        </Box>
-      )
-    },
+    { field: "id", headerName: "ID", width: 70 },
+    { field: "name", headerName: "Player", flex: 1 },
+    { field: "email", headerName: "Email", flex: 1.5 },
+    { field: "score", headerName: "Score", width: 80 },
+    { field: "coins", headerName: "Coins", width: 85 },
+    { field: "percentage", headerName: "%", width: 75 },
+    { field: "submittedAt", headerName: "Date", width: 180, valueFormatter: (v: any) => formatDateTime(v) },
     {
-      field: "deleteAction",
+      field: "actions",
       headerName: "Action",
-      width: 100,
+      width: 80,
       sortable: false,
-      align: "center",
-      headerAlign: "center",
-      renderCell: (params) => (
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
-          <IconButton
-            id={`delete-quiz-btn-${params.row.id}`}
-            color="error"
-            size="small"
-            onClick={() => handleDeleteClick(params.row.id, "quiz")}
-            sx={{ "&:hover": { transform: "scale(1.15)", backgroundColor: "rgba(239, 68, 68, 0.08)" } }}
-            aria-label="Delete quiz submission"
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      )
-    }
+      renderCell: (p) => (
+        <IconButton id={`delete-quiz-${p.row.id}`} size="small" color="error" onClick={() => setDeleteTarget({ id: p.row.id, type: "quiz" })}>
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      ),
+    },
   ];
 
+  const sidebarContent = (
+    <Box
+      sx={{
+        height: "100%",
+        bgcolor: mode === "dark" ? ADMIN_TOKENS.navyDeep : ADMIN_TOKENS.navy,
+        color: "#F8FAFC",
+        display: "flex",
+        flexDirection: "column",
+        width: SIDEBAR_WIDTH,
+      }}
+    >
+      <Box sx={{ p: 2.5, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <Typography variant="h6" sx={{ fontWeight: 800, color: "#FFFFFF", letterSpacing: "-0.02em" }}>
+          WorldNewzs
+        </Typography>
+        <Typography variant="caption" sx={{ color: ADMIN_TOKENS.cyanLight, fontWeight: 600 }}>
+          Analytics & Admin Console
+        </Typography>
+      </Box>
+
+      <List sx={{ flexGrow: 1, px: 1.25, py: 1.5 }}>
+        {NAV_ITEMS.map((item) => {
+          const selected = activeModule === item.key;
+          return (
+            <ListItemButton
+              key={item.key}
+              id={`admin-nav-${item.key}`}
+              selected={selected}
+              onClick={() => {
+                setActiveModule(item.key);
+                setMobileDrawerOpen(false);
+              }}
+              sx={{
+                borderRadius: 2,
+                mb: 0.5,
+                color: selected ? "#FFFFFF" : "#CBD5E1",
+                bgcolor: selected ? "rgba(37, 99, 235, 0.28) !important" : "transparent",
+                borderLeft: selected ? `3px solid ${ADMIN_TOKENS.cyanLight}` : "3px solid transparent",
+                "&:hover": { bgcolor: "rgba(255,255,255,0.07)" },
+              }}
+            >
+              <ListItemIcon sx={{ color: selected ? ADMIN_TOKENS.cyanLight : "#94A3B8", minWidth: 36 }}>
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: selected ? 700 : 500 }} />
+            </ListItemButton>
+          );
+        })}
+      </List>
+
+      <Divider sx={{ borderColor: "rgba(255,255,255,0.08)" }} />
+      <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1 }}>
+        <Typography variant="caption" sx={{ color: "#94A3B8" }}>
+          Signed in as <strong style={{ color: "#FFFFFF" }}>{profile?.username || "Admin"}</strong>
+        </Typography>
+        <Button
+          id="admin-logout-btn"
+          size="small"
+          variant="outlined"
+          color="error"
+          startIcon={<LogoutIcon />}
+          onClick={handleLogout}
+          sx={{ borderColor: "rgba(239,68,68,0.5)", color: "#FCA5A5" }}
+        >
+          Sign Out
+        </Button>
+      </Box>
+    </Box>
+  );
+
+  // ---------------- RENDER ----------------
   return (
-    <main style={{ minHeight: "85vh", paddingBottom: "40px" }}>
-      <SEOMeta 
-        title="Admin Control Center Portal | WorldNewzs" 
-        description="Access the secure administrative control center for WorldNewzs. View database stats, manage subscribers, polls, and quiz submissions." 
-        keywords={["admin portal", "worldnewzs admin", "newsletter subscriber management", "polls admin", "quiz admin"]} 
-        canonical="https://worldnewzs.in/admin" 
+    <ThemeProvider theme={adminTheme}>
+      <SEOMeta
+        title="Admin Analytics & Control Center | WorldNewzs"
+        description="Authenticated WorldNewzs administrator analytics and management portal."
+        canonical="https://worldnewzs.in/admin"
         noIndex={true}
       />
 
-      <Box className="wrap" sx={{ maxWidth: "1240px", margin: "0 auto", px: { xs: 2, sm: 3, md: 3.5 }, mt: 4 }}>
-        
-        {/* Central Header title */}
-        <Box sx={{ mb: 4, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
-          <Box>
-            <Typography 
-              component="h1" 
-              variant="h4" 
-              sx={{ 
-                fontWeight: 950, 
-                fontFamily: "'Outfit', sans-serif",
-                background: "linear-gradient(45deg, #c83a15, #ff7043)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >
-              WORLDNEWZ Admin Control Center
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Unified dashboard for managing subscribers, user polls responses, and GK Quiz attempts database.
-            </Typography>
-          </Box>
-          
-          {adminToken && (
-            <Button
-              id="admin-logout-btn"
-              variant="outlined"
-              color="error"
-              onClick={handleLogout}
-              sx={{ textTransform: "none", fontWeight: 700, borderRadius: 3 }}
-            >
-              Sign Out Securely
-            </Button>
-          )}
-        </Box>
-
-        {/* Auth Check layout */}
+      <Box
+        sx={{
+          minHeight: "100vh",
+          bgcolor: "background.default",
+          color: "text.primary",
+          display: "flex",
+          backgroundImage: !adminToken
+            ? mode === "dark"
+              ? "radial-gradient(circle at 20% 20%, rgba(37,99,235,0.16), transparent 45%), radial-gradient(circle at 80% 80%, rgba(6,182,212,0.14), transparent 45%)"
+              : "radial-gradient(circle at 20% 20%, rgba(37,99,235,0.10), transparent 45%), radial-gradient(circle at 80% 80%, rgba(6,182,212,0.10), transparent 45%)"
+            : "none",
+        }}
+      >
         {!adminToken ? (
-          <Box sx={{ maxWidth: 450, mx: "auto", mt: 8 }}>
-            <Card 
-              sx={{ 
-                borderRadius: 4, 
-                border: "1px solid", 
-                borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)",
-                backgroundColor: isDark ? "rgba(22,27,34,0.6)" : "#ffffff",
-                backdropFilter: "blur(12px)",
-                boxShadow: isDark ? "0 10px 40px rgba(0,0,0,0.5)" : "0 10px 40px rgba(0,0,0,0.05)"
+          /* ---------- UNIFIED MODAL POPUP FOR ALL ADMIN LOGIN / RECOVERY UI ---------- */
+          <Dialog
+            open={true}
+            maxWidth="xs"
+            fullWidth
+            PaperProps={{
+              sx: {
+                borderRadius: 3,
+                border: "1px solid",
+                borderColor: "divider",
+                bgcolor: "background.paper",
+                boxShadow:
+                  mode === "dark"
+                    ? "0 24px 60px rgba(0,0,0,0.65)"
+                    : "0 24px 60px rgba(15,23,42,0.18)",
+                overflow: "hidden",
+              },
+            }}
+            slotProps={{
+              backdrop: {
+                sx: {
+                  backdropFilter: "blur(10px)",
+                  backgroundColor:
+                    mode === "dark" ? "rgba(2,6,23,0.72)" : "rgba(15,23,42,0.35)",
+                },
+              },
+            }}
+          >
+            {/* Compact Navy accent bar */}
+            <Box
+              sx={{
+                height: 4,
+                background: `linear-gradient(90deg, ${ADMIN_TOKENS.navy}, ${ADMIN_TOKENS.blue}, ${ADMIN_TOKENS.cyan})`,
               }}
-            >
-              <CardContent sx={{ p: 4 }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3 }}>
-                  <Box sx={{ p: 1, borderRadius: 2, backgroundColor: "primary.main", color: "white", display: "flex" }}>
-                    <LockIcon />
+            />
+
+            <DialogContent sx={{ p: { xs: 2.75, sm: 3.5 } }}>
+              {/* Modal Header */}
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2.5 }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                  <Box
+                    sx={{
+                      p: 1.1,
+                      borderRadius: 2,
+                      bgcolor: ADMIN_TOKENS.navy,
+                      color: ADMIN_TOKENS.cyanLight,
+                      display: "flex",
+                    }}
+                  >
+                    <LockIcon fontSize="small" />
                   </Box>
                   <Box>
-                    <Typography variant="h5" sx={{ fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
-                      Administrator Login
+                    <Typography component="h1" variant="h6" sx={{ lineHeight: 1.2 }}>
+                      {resetTokenParam
+                        ? "Reset Password"
+                        : authView === "forgot-username"
+                          ? "Forgot Username"
+                          : authView === "forgot-password"
+                            ? "Forgot Password"
+                            : "WorldNewzs Admin"}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Enter your authorized administrator credentials to access database options.
+                      {resetTokenParam
+                        ? "Create a strong new password."
+                        : authView === "forgot-username"
+                          ? "Recover via your registered email."
+                          : authView === "forgot-password"
+                            ? "Receive a 15-minute reset link."
+                            : "Authorized administrator access only."}
                     </Typography>
                   </Box>
                 </Box>
+                <Tooltip title={`Switch to ${mode === "dark" ? "Light" : "Dark"} mode`}>
+                  <IconButton id="admin-login-theme-toggle" size="small" onClick={() => toggleMode(false)}>
+                    {mode === "dark" ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
+                  </IconButton>
+                </Tooltip>
+              </Box>
 
-                {loginError && (
-                  <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-                    {loginError}
-                  </Alert>
-                )}
-
-                <Box component="form" onSubmit={handleLoginSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+              {/* Active Modal View */}
+              {resetTokenParam ? (
+                <Box component="form" onSubmit={handleResetPassword} sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}>
+                  {resetStatus && <Alert severity={resetStatus.type}>{resetStatus.text}</Alert>}
+                  <TextField
+                    id="reset-new-password"
+                    label="New Password"
+                    type={showLoginPwd ? "text" : "password"}
+                    size="small"
+                    required
+                    fullWidth
+                    value={resetNewPwd}
+                    onChange={(e) => setResetNewPwd(e.target.value)}
+                    helperText="Min 10 chars with uppercase, lowercase, number & symbol."
+                    InputProps={{
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton size="small" onClick={() => setShowLoginPwd((v) => !v)} aria-label="Toggle password visibility">
+                            {showLoginPwd ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                  <TextField
+                    id="reset-confirm-password"
+                    label="Confirm New Password"
+                    type={showLoginPwd ? "text" : "password"}
+                    size="small"
+                    required
+                    fullWidth
+                    value={resetConfirmPwd}
+                    onChange={(e) => setResetConfirmPwd(e.target.value)}
+                    error={resetConfirmPwd.length > 0 && resetConfirmPwd !== resetNewPwd}
+                    helperText={resetConfirmPwd.length > 0 && resetConfirmPwd !== resetNewPwd ? "Passwords do not match." : ""}
+                  />
+                  <Button id="reset-password-submit" type="submit" variant="contained" fullWidth disabled={resetBusy} sx={{ py: 1.1 }}>
+                    {resetBusy ? <CircularProgress size={20} color="inherit" /> : "Set New Password"}
+                  </Button>
+                </Box>
+              ) : authView === "forgot-username" ? (
+                <Box component="form" onSubmit={handleForgotUsername} sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Enter your recovery email address (e.g. Gmail) and we will send your admin username reminder.
+                  </Typography>
+                  {forgotUserStatus && <Alert severity={forgotUserStatus.type}>{forgotUserStatus.text}</Alert>}
+                  <TextField
+                    id="forgot-username-email"
+                    label="Recovery Email"
+                    type="email"
+                    size="small"
+                    required
+                    fullWidth
+                    value={forgotUserEmail}
+                    onChange={(e) => setForgotUserEmail(e.target.value)}
+                  />
+                  <Button id="forgot-username-submit" type="submit" variant="contained" fullWidth sx={{ py: 1.1 }}>
+                    Send Username Reminder
+                  </Button>
+                  <Button
+                    size="small"
+                    startIcon={<ArrowBackIcon />}
+                    onClick={() => { setForgotUserStatus(null); setAuthView("login"); }}
+                  >
+                    Back to Sign In
+                  </Button>
+                </Box>
+              ) : authView === "forgot-password" ? (
+                <Box component="form" onSubmit={handleForgotPassword} sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Enter your username or recovery email to receive a single-use 15-minute reset link.
+                  </Typography>
+                  {forgotPwdStatus && <Alert severity={forgotPwdStatus.type}>{forgotPwdStatus.text}</Alert>}
+                  <TextField
+                    id="forgot-password-identifier"
+                    label="Username or Recovery Email"
+                    size="small"
+                    required
+                    fullWidth
+                    value={forgotPwdId}
+                    onChange={(e) => setForgotPwdId(e.target.value)}
+                  />
+                  <Button id="forgot-password-submit" type="submit" variant="contained" fullWidth sx={{ py: 1.1 }}>
+                    Send Reset Link
+                  </Button>
+                  <Button
+                    size="small"
+                    startIcon={<ArrowBackIcon />}
+                    onClick={() => { setForgotPwdStatus(null); setAuthView("login"); }}
+                  >
+                    Back to Sign In
+                  </Button>
+                </Box>
+              ) : (
+                <Box component="form" onSubmit={handleLoginSubmit} sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}>
+                  {loginError && <Alert severity="error">{loginError}</Alert>}
                   <TextField
                     id="admin-username-input"
                     label="Username"
-                    variant="outlined"
+                    size="small"
                     fullWidth
                     required
+                    autoFocus
                     value={adminUsername}
                     onChange={(e) => setAdminUsername(e.target.value)}
                     autoComplete="username"
@@ -694,349 +847,599 @@ const AdminDashboard: React.FC = () => {
                   <TextField
                     id="admin-password-input"
                     label="Password"
-                    type="password"
-                    variant="outlined"
+                    type={showLoginPwd ? "text" : "password"}
+                    size="small"
                     fullWidth
                     required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     autoComplete="current-password"
-                  />
-                  <Button
-                    id="admin-login-submit-btn"
-                    type="submit"
-                    variant="contained"
-                    fullWidth
-                    disabled={authLoading}
-                    sx={{ 
-                      py: 1.25, 
-                      borderRadius: 3, 
-                      fontWeight: 800, 
-                      textTransform: "none",
-                      background: "linear-gradient(45deg, #c83a15, #ff7043)",
-                      color: "white",
-                      "&:hover": {
-                        background: "linear-gradient(45deg, #b72a08, #f4511e)"
-                      }
+                    InputProps={{
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            id="admin-login-toggle-password"
+                            size="small"
+                            onClick={() => setShowLoginPwd((v) => !v)}
+                            aria-label={showLoginPwd ? "Hide password" : "Show password"}
+                          >
+                            {showLoginPwd ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
                     }}
-                  >
-                    {authLoading ? <CircularProgress size={24} color="inherit" /> : "Authenticate Admin"}
+                  />
+                  <Button id="admin-login-submit-btn" type="submit" variant="contained" fullWidth disabled={authLoading} sx={{ py: 1.1, mt: 0.5 }}>
+                    {authLoading ? <CircularProgress size={20} color="inherit" /> : "Sign In Securely"}
                   </Button>
-                </Box>
-              </CardContent>
-            </Card>
-          </Box>
-        ) : (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            {/* Stats and Diagnostics Grid */}
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.2fr 1fr" }, gap: 3 }}>
-              {/* Database storage stats card */}
-              <Card 
-                sx={{ 
-                  borderRadius: 4, 
-                  border: "1px solid", 
-                  borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)",
-                  background: isDark ? "linear-gradient(135deg, #161b22 0%, #0d1117 100%)" : "#ffffff",
-                  boxShadow: "none"
-                }}
-              >
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-                    <Box 
-                      sx={{ 
-                        p: 1.5, 
-                        borderRadius: 3, 
-                        backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)", 
-                        color: "primary.main",
-                        display: "flex" 
-                      }}
+
+                  <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.25 }}>
+                    <Button
+                      id="admin-forgot-username-btn"
+                      size="small"
+                      onClick={() => { setForgotUserStatus(null); setAuthView("forgot-username"); }}
                     >
-                      <StorageIcon />
-                    </Box>
-                    <Box sx={{ flexGrow: 1, minWidth: 200 }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: "uppercase" }}>
-                        Database Storage Statistics
-                      </Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 900 }}>
-                        {storageInfo?.formattedSize || "Analyzing..."} / {storageInfo?.formattedMaxSize || "1.00 GB"} ({storageInfo?.percentageUsed || 0}% Used)
-                      </Typography>
-                      <LinearProgress 
-                        variant="determinate" 
-                        value={storageInfo?.percentageUsed || 0} 
-                        color={ (storageInfo?.percentageUsed || 0) > 80 ? "error" : "primary" }
-                        sx={{ height: 8, borderRadius: 4, mt: 1.5 }}
-                      />
-                    </Box>
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, textAlign: { sm: "right", xs: "left" } }}>
-                      <Typography variant="caption" color="text.secondary">
-                        DB Engine Provider
-                      </Typography>
-                      <Chip 
-                        label={storageInfo?.dbProvider || "Sqlite"} 
-                        color="success" 
-                        size="small" 
-                        sx={{ fontWeight: 800 }}
-                      />
-                    </Box>
+                      Forgot Username?
+                    </Button>
+                    <Button
+                      id="admin-forgot-password-btn"
+                      size="small"
+                      onClick={() => { setForgotPwdStatus(null); setAuthView("forgot-password"); }}
+                    >
+                      Forgot Password?
+                    </Button>
                   </Box>
-                </CardContent>
-              </Card>
-
-              {/* SMTP test settings card */}
-              <Card 
-                sx={{ 
-                  borderRadius: 4, 
-                  border: "1px solid", 
-                  borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)",
-                  background: isDark ? "linear-gradient(135deg, #161b22 0%, #0d1117 100%)" : "#ffffff",
-                  boxShadow: "none"
-                }}
-              >
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                      <Box 
-                        sx={{ 
-                          p: 1, 
-                          borderRadius: 2, 
-                          backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)", 
-                          color: "primary.main",
-                          display: "flex" 
-                        }}
-                      >
-                        <EmailIcon fontSize="small" />
-                      </Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
-                        SMTP Mail Server Diagnostics
-                      </Typography>
-                    </Box>
-
-                    <Typography variant="caption" color="text.secondary">
-                      Verify if your server's environment variables (such as SMTP_PASS App Password) are configured and authenticating correctly.
-                    </Typography>
-
-                    <Box component="form" onSubmit={handleTestSmtp} sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
-                      <TextField
-                        id="smtp-test-email-input"
-                        label="Destination Email"
-                        variant="outlined"
-                        size="small"
-                        fullWidth
-                        value={smtpTestEmail}
-                        onChange={(e) => setSmtpTestEmail(e.target.value)}
-                        placeholder="e.g. user@gmail.com"
-                        sx={{ backgroundColor: "background.paper", borderRadius: 2 }}
-                      />
-                      <Button
-                        id="smtp-test-send-btn"
-                        type="submit"
-                        variant="contained"
-                        disabled={smtpTestLoading}
-                        sx={{ 
-                          textTransform: "none", 
-                          fontWeight: 800, 
-                          borderRadius: 2.5,
-                          px: 3,
-                          py: 1,
-                          whiteSpace: "nowrap"
-                        }}
-                      >
-                        {smtpTestLoading ? <CircularProgress size={20} color="inherit" /> : "Send Test"}
-                      </Button>
-                    </Box>
-
-                    {smtpTestResult && (
-                      <Alert 
-                        severity={smtpTestResult.success ? "success" : "error"} 
-                        sx={{ 
-                          borderRadius: 2, 
-                          fontSize: "0.85rem",
-                          "& .MuiAlert-message": { wordBreak: "break-word" }
-                        }}
-                      >
-                        {smtpTestResult.message}
-                      </Alert>
-                    )}
-                  </Box>
-                </CardContent>
-              </Card>
-            </Box>
-
-            {/* Main Tabs interface */}
-            <Box>
-              <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
-                <Tabs 
-                  value={activeTab} 
-                  onChange={(_, val) => setActiveTab(val)} 
-                  variant="scrollable"
-                  scrollButtons="auto"
-                  sx={{
-                    "& .MuiTab-root": {
-                      textTransform: "none",
-                      fontWeight: 800,
-                      fontSize: "0.95rem",
-                      minHeight: 50,
-                      fontFamily: "'Outfit', sans-serif"
-                    }
-                  }}
-                >
-                  <Tab 
-                    id="admin-tab-0" 
-                    icon={<EmailIcon fontSize="small" />} 
-                    iconPosition="start" 
-                    label="Newsletter Subscribers" 
-                  />
-                  <Tab 
-                    id="admin-tab-1" 
-                    icon={<PollIcon fontSize="small" />} 
-                    iconPosition="start" 
-                    label="Poll Submissions" 
-                  />
-                  <Tab 
-                    id="admin-tab-2" 
-                    icon={<QuizIcon fontSize="small" />} 
-                    iconPosition="start" 
-                    label="GK Quiz Submissions" 
-                  />
-                </Tabs>
-              </Box>
-
-              {/* Data search box */}
-              <Box sx={{ mb: 3 }}>
-                <TextField
-                  id="admin-grid-search-filter"
-                  variant="outlined"
-                  size="small"
-                  placeholder="Filter records by name, email, or metadata..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  fullWidth
-                  sx={{ maxWidth: 450, backgroundColor: "background.paper", borderRadius: 2 }}
-                />
-              </Box>
-
-              {dataError && (
-                <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
-                  {dataError}
-                </Alert>
+                </Box>
               )}
 
-              {/* Tab Panels */}
-              <Box sx={{ mt: 2 }}>
-                {activeTab === 0 && (
-                  <section>
-                    <header>
-                      <Typography component="h2" variant="h5" sx={{ fontWeight: 900, mb: 2, display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <EmailIcon color="primary" /> Newsletter Subscribers
-                      </Typography>
-                    </header>
-                    <Card sx={{ borderRadius: 3, border: "1px solid", borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)", boxShadow: "none" }}>
-                      <Box sx={{ height: 500, width: "100%" }}>
-                        <DataGrid
-                          rows={getFilteredSubscribers()}
-                          columns={subscriberColumns}
-                          loading={dataLoading}
-                          pageSizeOptions={[5, 10, 20]}
-                          initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-                          disableRowSelectionOnClick
-                          sx={{ border: "none" }}
+              <Divider sx={{ my: 2 }} />
+              <Box sx={{ display: "flex", justifyContent: "center" }}>
+                <Button
+                  id="admin-back-to-site-btn"
+                  component={RouterLink}
+                  to="/"
+                  size="small"
+                  color="inherit"
+                  startIcon={<ArrowBackIcon fontSize="small" />}
+                  sx={{ color: "text.secondary" }}
+                >
+                  Back to WorldNewzs
+                </Button>
+              </Box>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          /* ---------- AUTHENTICATED ANALYTICS CONSOLE ---------- */
+          <>
+            {!isMobile ? (
+              <Box sx={{ width: SIDEBAR_WIDTH, flexShrink: 0 }}>{sidebarContent}</Box>
+            ) : (
+              <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)}>
+                {sidebarContent}
+              </Drawer>
+            )}
+
+            <Box sx={{ flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+              {/* Top Bar */}
+              <Box
+                sx={{
+                  px: { xs: 2, md: 3 },
+                  py: 1.75,
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                  bgcolor: "background.paper",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1.5,
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+                  {isMobile && (
+                    <IconButton id="admin-mobile-menu-btn" onClick={() => setMobileDrawerOpen(true)}>
+                      <MenuIcon />
+                    </IconButton>
+                  )}
+                  <Box>
+                    <Typography component="h1" variant="h5">
+                      {NAV_ITEMS.find((i) => i.key === activeModule)?.label}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Live telemetry & database records only — zero simulated statistics.
+                    </Typography>
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+                  <FormControl size="small" sx={{ minWidth: 105 }}>
+                    <InputLabel id="admin-range-label">Range</InputLabel>
+                    <Select
+                      labelId="admin-range-label"
+                      id="admin-range-select"
+                      label="Range"
+                      value={days}
+                      onChange={(e) => setDays(Number(e.target.value))}
+                    >
+                      <MenuItem value={1}>Last 24h</MenuItem>
+                      <MenuItem value={7}>Last 7d</MenuItem>
+                      <MenuItem value={14}>Last 14d</MenuItem>
+                      <MenuItem value={30}>Last 30d</MenuItem>
+                    </Select>
+                  </FormControl>
+
+                  <FormControl size="small" sx={{ minWidth: 115 }}>
+                    <InputLabel id="admin-refresh-label">Auto-Refresh</InputLabel>
+                    <Select
+                      labelId="admin-refresh-label"
+                      id="admin-autorefresh-select"
+                      label="Auto-Refresh"
+                      value={autoRefreshSec}
+                      onChange={(e) => setAutoRefreshSec(Number(e.target.value))}
+                    >
+                      <MenuItem value={0}>Off</MenuItem>
+                      <MenuItem value={30}>Every 30s</MenuItem>
+                      <MenuItem value={60}>Every 60s</MenuItem>
+                    </Select>
+                  </FormControl>
+
+                  <Tooltip title="Refresh now">
+                    <IconButton id="admin-manual-refresh-btn" onClick={() => loadActiveModule(adminToken)}>
+                      <RefreshIcon />
+                    </IconButton>
+                  </Tooltip>
+                  <Button id="admin-export-csv-btn" size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={() => handleExport("csv")}>
+                    CSV
+                  </Button>
+                  <Button id="admin-export-json-btn" size="small" variant="outlined" onClick={() => handleExport("json")}>
+                    JSON
+                  </Button>
+                  <Tooltip title={`Switch to ${mode === "dark" ? "Light" : "Dark"} mode`}>
+                    <IconButton id="admin-theme-toggle-btn" onClick={() => toggleMode(false)}>
+                      {mode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+              </Box>
+
+              {/* Main Module Body */}
+              <Box sx={{ p: { xs: 2, md: 3 }, flexGrow: 1, display: "flex", flexDirection: "column", gap: 2.5 }}>
+                {loading && <LinearProgress />}
+                {error && <Alert severity="error">{error}</Alert>}
+
+                {/* 1. OVERVIEW */}
+                {activeModule === "overview" && overviewData && (
+                  <>
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" }, gap: 2 }}>
+                      <AdminKpiCard
+                        title={overviewData.ga4?.configured ? "GA4 Active Users" : "API Requests (Live)"}
+                        value={overviewData.ga4?.configured ? overviewData.ga4.totalUsers : overviewData.kpis.totalRequests}
+                        subtitle={overviewData.ga4?.configured ? `${overviewData.ga4.pageViews} page views` : `Avg latency ${overviewData.kpis.avgLatencyMs} ms`}
+                        icon={<TrendingUpIcon />}
+                        color="primary"
+                      />
+                      <AdminKpiCard
+                        title={overviewData.gsc?.configured ? "Organic Clicks (GSC)" : "Verified Subscribers"}
+                        value={overviewData.gsc?.configured ? overviewData.gsc.totalClicks : overviewData.kpis.verifiedSubscribers}
+                        subtitle={overviewData.gsc?.configured ? `${overviewData.gsc.totalImpressions} impressions` : `${overviewData.kpis.totalSubscribers} total subscribers`}
+                        icon={<PeopleIcon />}
+                        color="secondary"
+                      />
+                      <AdminKpiCard
+                        title="Cached / Enriched Articles"
+                        value={`${overviewData.kpis.totalNewsArticles} / ${overviewData.kpis.totalEnriched}`}
+                        subtitle={`${overviewData.kpis.seoKeywordsCount} daily SEO keyword sets`}
+                        icon={<ArticleIcon />}
+                        color="success"
+                      />
+                      <AdminKpiCard
+                        title="API Health & Errors"
+                        value={`${overviewData.kpis.healthyProviders}/${overviewData.kpis.activeProviders || 0}`}
+                        subtitle={`Error rate: ${overviewData.kpis.errorRate}% (${overviewData.kpis.errorCount} failed)`}
+                        icon={<CloudDoneIcon />}
+                        color={overviewData.kpis.errorRate > 5 ? "error" : "success"}
+                      />
+                    </Box>
+
+                    {!overviewData.ga4?.configured && (
+                      <IntegrationNotConnectedAlert
+                        title="Google Analytics 4"
+                        message={overviewData.ga4?.message || "Add GA4 credentials to display visitor sessions."}
+                        requiredEnvVars={overviewData.ga4?.requiredEnvVars}
+                      />
+                    )}
+
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1.4fr 1fr" }, gap: 2.5 }}>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Daily Request & Error Trend</Typography>
+                        <AdminLineChart
+                          data={overviewData.dailySeries}
+                          xKey="date"
+                          lines={[
+                            { key: "requests", label: "Requests", colorIndex: 0 },
+                            { key: "errors", label: "4xx/5xx Errors", colorIndex: 4 },
+                          ]}
                         />
-                      </Box>
-                    </Card>
-                  </section>
+                      </CardContent></Card>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Requests by Category</Typography>
+                        <AdminBarChart data={overviewData.byCategory} xKey="category" yKey="requests" yLabel="Requests" colorIndex={1} />
+                      </CardContent></Card>
+                    </Box>
+                  </>
                 )}
 
-                {activeTab === 1 && (
-                  <section>
-                    <header>
-                      <Typography component="h2" variant="h5" sx={{ fontWeight: 900, mb: 2, display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <PollIcon color="primary" /> User Polls Submissions
-                      </Typography>
-                    </header>
-                    <Card sx={{ borderRadius: 3, border: "1px solid", borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)", boxShadow: "none" }}>
-                      <Box sx={{ height: 500, width: "100%" }}>
-                        <DataGrid
-                          rows={getFilteredPolls()}
-                          columns={pollColumns}
-                          loading={dataLoading}
-                          pageSizeOptions={[5, 10, 20]}
-                          initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-                          disableRowSelectionOnClick
-                          sx={{ border: "none" }}
+                {/* 2. AUDIENCE ANALYTICS */}
+                {activeModule === "audience" && audienceData && (
+                  <>
+                    {!audienceData.ga4?.configured && (
+                      <IntegrationNotConnectedAlert
+                        title="GA4 Audience Breakdown"
+                        message={audienceData.ga4?.message}
+                        requiredEnvVars={audienceData.ga4?.requiredEnvVars}
+                      />
+                    )}
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2.5 }}>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Device Class (Live Server Telemetry)</Typography>
+                        <AdminPieChart data={audienceData.deviceBreakdownFromServer} />
+                      </CardContent></Card>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>New vs Returning Users (GA4)</Typography>
+                        <AdminPieChart
+                          data={audienceData.ga4?.configured ? [
+                            { name: "New Users", value: audienceData.ga4.newUsers || 0 },
+                            { name: "Returning Users", value: audienceData.ga4.returningUsers || 0 },
+                          ] : []}
+                          emptyMessage="Connect GA4 credentials in .env to view real new vs returning visitors."
                         />
-                      </Box>
-                    </Card>
-                  </section>
+                      </CardContent></Card>
+                    </Box>
+                  </>
                 )}
 
-                {activeTab === 2 && (
-                  <section>
-                    <header>
-                      <Typography component="h2" variant="h5" sx={{ fontWeight: 900, mb: 2, display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <QuizIcon color="primary" /> GK Quiz Attempts
-                      </Typography>
-                    </header>
-                    <Card sx={{ borderRadius: 3, border: "1px solid", borderColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)", boxShadow: "none" }}>
-                      <Box sx={{ height: 500, width: "100%" }}>
-                        <DataGrid
-                          rows={getFilteredQuizzes()}
-                          columns={quizColumns}
-                          loading={dataLoading}
-                          pageSizeOptions={[5, 10, 20]}
-                          initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-                          disableRowSelectionOnClick
-                          sx={{ border: "none" }}
-                        />
+                {/* 3. SEO ANALYTICS */}
+                {activeModule === "seo" && seoData && (
+                  <>
+                    {!seoData.gsc?.configured && (
+                      <IntegrationNotConnectedAlert
+                        title="Google Search Console"
+                        message={seoData.gsc?.message}
+                        requiredEnvVars={seoData.gsc?.requiredEnvVars}
+                      />
+                    )}
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, gap: 2 }}>
+                      <AdminKpiCard title="Total Enriched Items" value={seoData.metadataAudit.enrichedTotal} icon={<ArticleIcon />} color="primary" />
+                      <AdminKpiCard title="Missing Summaries" value={seoData.metadataAudit.missingSummary} icon={<WarningAmberIcon />} color={seoData.metadataAudit.missingSummary > 0 ? "warning" : "success"} />
+                      <AdminKpiCard title="Missing Images" value={seoData.metadataAudit.missingImage} icon={<ErrorOutlineIcon />} color={seoData.metadataAudit.missingImage > 0 ? "warning" : "success"} />
+                    </Box>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Search Console Clicks & Impressions (X/Y Axis)</Typography>
+                      <AdminSeoXYChart data={seoData.gsc?.daily || []} />
+                    </CardContent></Card>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Daily SEO Keywords Coverage</Typography>
+                      <TableContainer>
+                        <Table size="small">
+                          <TableHead><TableRow>
+                            <TableCell>Category</TableCell><TableCell>Entries</TableCell><TableCell>Last Updated</TableCell><TableCell>Status</TableCell>
+                          </TableRow></TableHead>
+                          <TableBody>
+                            {seoData.keywordsCoverage.map((k: any) => (
+                              <TableRow key={k.category}>
+                                <TableCell sx={{ fontWeight: 600 }}>{k.category}</TableCell>
+                                <TableCell>{k.entries}</TableCell>
+                                <TableCell>{formatDateTime(k.lastUpdated)}</TableCell>
+                                <TableCell><Chip size="small" color={k.isFreshToday ? "success" : "warning"} label={k.isFreshToday ? "Fresh Today" : "Stale"} /></TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    </CardContent></Card>
+                  </>
+                )}
+
+                {/* 4. SOCIAL MEDIA */}
+                {activeModule === "social" && socialData && (
+                  <>
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.2fr 1fr" }, gap: 2.5 }}>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Referrer Hosts (Live Telemetry)</Typography>
+                        <AdminBarChart data={socialData.referrers} xKey="source" yKey="requests" yLabel="Requests" colorIndex={0} />
+                      </CardContent></Card>
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Traffic Sources Distribution</Typography>
+                        <AdminPieChart data={socialData.referrers.map((r: any) => ({ name: r.source, value: r.requests }))} />
+                      </CardContent></Card>
+                    </Box>
+                    <Card><CardContent>
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+                        <Typography variant="h6">Connected Facebook Pages</Typography>
+                        <Button size="small" component={RouterLink} to="/facebook-settings" variant="outlined">Manage Pages</Button>
                       </Box>
-                    </Card>
-                  </section>
+                      {socialData.facebookPages.length === 0 ? (
+                        <Typography variant="body2" color="text.secondary">No Facebook pages configured yet.</Typography>
+                      ) : (
+                        <TableContainer><Table size="small">
+                          <TableHead><TableRow><TableCell>Page Name</TableCell><TableCell>Page ID</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
+                          <TableBody>
+                            {socialData.facebookPages.map((p: any) => (
+                              <TableRow key={p.pageId}>
+                                <TableCell sx={{ fontWeight: 600 }}>{p.pageName}</TableCell>
+                                <TableCell>{p.pageId}</TableCell>
+                                <TableCell><Chip size="small" color={p.isActive ? "success" : "default"} label={p.isActive ? "Active" : "Paused"} /></TableCell>
+                                <TableCell>{formatDateTime(p.lastPostTime)}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table></TableContainer>
+                      )}
+                    </CardContent></Card>
+                  </>
+                )}
+
+                {/* 5. PAGE PERFORMANCE */}
+                {activeModule === "pages" && pagesData && (
+                  <>
+                    <Box sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
+                      <FormControl size="small" sx={{ minWidth: 180 }}>
+                        <InputLabel id="page-cat-filter-label">Category Filter</InputLabel>
+                        <Select labelId="page-cat-filter-label" id="admin-page-category-filter" label="Category Filter" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                          <MenuItem value="all">All Categories</MenuItem>
+                          <MenuItem value="discover">Discover</MenuItem>
+                          <MenuItem value="politics">Politics</MenuItem>
+                          <MenuItem value="local-news">Local News</MenuItem>
+                          <MenuItem value="technology">Technology</MenuItem>
+                          <MenuItem value="business">Business</MenuItem>
+                          <MenuItem value="sports">Sports</MenuItem>
+                          <MenuItem value="science-health">Science & Health</MenuItem>
+                        </Select>
+                      </FormControl>
+                    </Box>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Top Endpoints by Traffic</Typography>
+                      <AdminBarChart data={pagesData.pages.slice(0, 10)} xKey="path" yKey="requests" yLabel="Requests" colorIndex={0} />
+                    </CardContent></Card>
+                    <Card><CardContent>
+                      <TableContainer><Table size="small">
+                        <TableHead><TableRow><TableCell>Path</TableCell><TableCell>Category</TableCell><TableCell>Requests</TableCell><TableCell>Errors</TableCell><TableCell>Avg ms</TableCell><TableCell>Max ms</TableCell></TableRow></TableHead>
+                        <TableBody>
+                          {pagesData.pages.map((p: any) => (
+                            <TableRow key={p.path}>
+                              <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>{p.path}</TableCell>
+                              <TableCell>{p.category}</TableCell>
+                              <TableCell>{p.requests}</TableCell>
+                              <TableCell>{p.errors}</TableCell>
+                              <TableCell>{p.avgLatencyMs}</TableCell>
+                              <TableCell>{p.maxLatencyMs}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table></TableContainer>
+                    </CardContent></Card>
+                  </>
+                )}
+
+                {/* 6. NEWS API MONITORING */}
+                {activeModule === "providers" && providersData && (
+                  <>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Provider Average Response Time (ms)</Typography>
+                      <AdminBarChart data={providersData.providers} xKey="provider" yKey="avgLatencyMs" yLabel="Avg ms" colorIndex={1} />
+                    </CardContent></Card>
+                    <Card><CardContent>
+                      <TableContainer><Table size="small">
+                        <TableHead><TableRow><TableCell>Provider</TableCell><TableCell>Status</TableCell><TableCell>Calls</TableCell><TableCell>Success</TableCell><TableCell>Errors</TableCell><TableCell>Avg ms</TableCell><TableCell>Last Status</TableCell></TableRow></TableHead>
+                        <TableBody>
+                          {providersData.providers.map((p: any) => (
+                            <TableRow key={p.provider}>
+                              <TableCell sx={{ fontWeight: 700 }}>{p.provider}</TableCell>
+                              <TableCell>
+                                <Chip
+                                  size="small"
+                                  label={p.status}
+                                  color={p.status === "Healthy" ? "success" : p.status === "Suspended" ? "error" : p.status === "Degraded" ? "warning" : "default"}
+                                />
+                              </TableCell>
+                              <TableCell>{p.totalCalls}</TableCell>
+                              <TableCell>{p.successCount}</TableCell>
+                              <TableCell>{p.errorCount}</TableCell>
+                              <TableCell>{p.avgLatencyMs}</TableCell>
+                              <TableCell>{p.lastStatusCode ?? "—"}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table></TableContainer>
+                    </CardContent></Card>
+                  </>
+                )}
+
+                {/* 7. CONTENT QUALITY */}
+                {activeModule === "quality" && qualityData && (
+                  <>
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(4, 1fr)" }, gap: 2 }}>
+                      <AdminKpiCard title="Duplicate Titles" value={qualityData.duplicateTitleGroups} icon={<FactCheckIcon />} color={qualityData.duplicateTitleGroups > 0 ? "warning" : "success"} />
+                      <AdminKpiCard title="Missing Images" value={qualityData.missingImages} icon={<WarningAmberIcon />} color={qualityData.missingImages > 0 ? "warning" : "success"} />
+                      <AdminKpiCard title="Thin Enriched (<300w)" value={qualityData.thinEnrichedArticles} icon={<ArticleIcon />} color={qualityData.thinEnrichedArticles > 0 ? "warning" : "success"} />
+                      <AdminKpiCard title="Suspected Miscategorized" value={qualityData.suspectedMiscategorized.length} icon={<ErrorOutlineIcon />} color={qualityData.suspectedMiscategorized.length > 0 ? "error" : "success"} />
+                    </Box>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Articles by Category (Sampled {qualityData.sampledNewsCount})</Typography>
+                      <AdminBarChart data={qualityData.categoryCounts} xKey="category" yKey="count" yLabel="Articles" colorIndex={0} />
+                    </CardContent></Card>
+                    {qualityData.suspectedMiscategorized.length > 0 && (
+                      <Card><CardContent>
+                        <Typography variant="h6" sx={{ mb: 1.5 }}>Suspected Miscategorized Articles</Typography>
+                        <TableContainer><Table size="small">
+                          <TableHead><TableRow><TableCell>Category</TableCell><TableCell>Title</TableCell><TableCell>Reason</TableCell></TableRow></TableHead>
+                          <TableBody>
+                            {qualityData.suspectedMiscategorized.map((a: any, i: number) => (
+                              <TableRow key={i}>
+                                <TableCell><Chip size="small" color="error" label={a.category} /></TableCell>
+                                <TableCell>{a.title}</TableCell>
+                                <TableCell>{a.reason}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table></TableContainer>
+                      </CardContent></Card>
+                    )}
+                  </>
+                )}
+
+                {/* 8. TECHNICAL HEALTH */}
+                {activeModule === "technical" && techData && (
+                  <>
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(4, 1fr)" }, gap: 2 }}>
+                      <AdminKpiCard title="Failed Requests (4xx/5xx)" value={techData.totalFailed} icon={<ErrorOutlineIcon />} color={techData.totalFailed > 0 ? "error" : "success"} />
+                      <AdminKpiCard title="Slow Requests (≥1s)" value={techData.totalSlow} icon={<SpeedIcon />} color={techData.totalSlow > 0 ? "warning" : "success"} />
+                      <AdminKpiCard title="Process Memory" value={`${techData.workingSetMb} MB`} icon={<BuildIcon />} color="primary" />
+                      <AdminKpiCard title="DB Storage Used" value={storageInfo?.formattedSize || "—"} subtitle={storageInfo?.dbProvider || ""} icon={<StorageIcon />} color="secondary" />
+                    </Box>
+                    <Card><CardContent>
+                      <Typography variant="h6" sx={{ mb: 1.5 }}>Recent Failed Requests (4xx/5xx)</Typography>
+                      {techData.failedRequests.length === 0 ? (
+                        <Typography variant="body2" color="text.secondary">No failed requests recorded since server startup.</Typography>
+                      ) : (
+                        <TableContainer><Table size="small">
+                          <TableHead><TableRow><TableCell>Time</TableCell><TableCell>Method</TableCell><TableCell>Path</TableCell><TableCell>Status</TableCell><TableCell>ms</TableCell></TableRow></TableHead>
+                          <TableBody>
+                            {techData.failedRequests.map((r: any, idx: number) => (
+                              <TableRow key={idx}>
+                                <TableCell>{formatDateTime(r.timestampUtc)}</TableCell>
+                                <TableCell>{r.method}</TableCell>
+                                <TableCell sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}>{r.path}</TableCell>
+                                <TableCell><Chip size="small" color="error" label={r.statusCode} /></TableCell>
+                                <TableCell>{r.durationMs}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table></TableContainer>
+                      )}
+                    </CardContent></Card>
+                  </>
+                )}
+
+                {/* 9. ADMIN MANAGEMENT */}
+                {activeModule === "management" && (
+                  <>
+                    <Tabs value={mgmtTab} onChange={(_, v) => setMgmtTab(v)} variant="scrollable" scrollButtons="auto">
+                      <Tab icon={<AdminPanelSettingsIcon />} iconPosition="start" label="Account & Security" />
+                      <Tab icon={<EmailIcon />} iconPosition="start" label="Subscribers" />
+                      <Tab icon={<PollIcon />} iconPosition="start" label="Polls History" />
+                      <Tab icon={<QuizIcon />} iconPosition="start" label="Quiz History" />
+                      <Tab icon={<BuildIcon />} iconPosition="start" label="Config & Diagnostics" />
+                    </Tabs>
+
+                    {mgmtTab === 0 && (
+                      <AdminAccountPanel
+                        token={adminToken}
+                        profile={profile}
+                        onTokenRefreshed={(newTok) => { localStorage.setItem("adminToken", newTok); setAdminToken(newTok); }}
+                        onProfileChanged={() => loadProfile(adminToken)}
+                      />
+                    )}
+
+                    {(mgmtTab === 1 || mgmtTab === 2 || mgmtTab === 3) && (
+                      <Card><CardContent>
+                        <TextField
+                          id="admin-table-search"
+                          size="small"
+                          placeholder="Filter records..."
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          sx={{ mb: 2, width: { xs: "100%", sm: 320 } }}
+                        />
+                        <Box sx={{ height: 480, width: "100%" }}>
+                          {mgmtTab === 1 && <DataGrid rows={filteredSubscribers} columns={subscriberColumns} pageSizeOptions={[10, 25, 50]} />}
+                          {mgmtTab === 2 && <DataGrid rows={filteredPolls} columns={pollColumns} pageSizeOptions={[10, 25, 50]} />}
+                          {mgmtTab === 3 && <DataGrid rows={filteredQuizzes} columns={quizColumns} pageSizeOptions={[10, 25, 50]} />}
+                        </Box>
+                      </CardContent></Card>
+                    )}
+
+                    {mgmtTab === 4 && (
+                      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1.2fr 1fr" }, gap: 2.5 }}>
+                        <Card><CardContent>
+                          <Typography variant="h6" sx={{ mb: 1 }}>Environment Configuration Status</Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+                            Presence flags only — secret values are never transmitted or displayed.
+                          </Typography>
+                          <TableContainer><Table size="small">
+                            <TableHead><TableRow><TableCell>Setting</TableCell><TableCell>Group</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+                            <TableBody>
+                              {(settingsStatus?.items || []).map((item: any) => (
+                                <TableRow key={item.key}>
+                                  <TableCell sx={{ fontWeight: 600 }}>{item.label} <Typography variant="caption" color="text.secondary">({item.key})</Typography></TableCell>
+                                  <TableCell>{item.group}</TableCell>
+                                  <TableCell><Chip size="small" color={item.configured ? "success" : "warning"} label={item.configured ? "Configured" : "Missing"} /></TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table></TableContainer>
+                        </CardContent></Card>
+
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+                          <Card><CardContent>
+                            <Typography variant="h6" sx={{ mb: 1 }}>Test Email Delivery</Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+                              Active transport: <strong>{settingsStatus?.activeEmailTransport || "Not Configured"}</strong>
+                            </Typography>
+                            {smtpTestResult && <Alert severity={smtpTestResult.success ? "success" : "error"} sx={{ mb: 1.5 }}>{smtpTestResult.message}</Alert>}
+                            <Box component="form" onSubmit={handleTestSmtp} sx={{ display: "flex", gap: 1 }}>
+                              <TextField
+                                id="admin-smtp-test-email"
+                                size="small"
+                                type="email"
+                                required
+                                fullWidth
+                                placeholder={profile?.recoveryEmail || "admin@example.com"}
+                                value={smtpTestEmail}
+                                onChange={(e) => setSmtpTestEmail(e.target.value)}
+                              />
+                              <Button id="admin-smtp-test-btn" type="submit" variant="contained" disabled={smtpTestLoading}>
+                                {smtpTestLoading ? "..." : "Send"}
+                              </Button>
+                            </Box>
+                          </CardContent></Card>
+
+                          <Card><CardContent>
+                            <Typography variant="h6" sx={{ mb: 1.5 }}>Feed Operations</Typography>
+                            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
+                              <Button id="admin-refresh-feeds-btn" variant="contained" disabled={Boolean(actionBusy)} onClick={() => handleRunAdminAction("refresh")}>
+                                {actionBusy === "refresh" ? "Refreshing..." : "Refresh All Feeds"}
+                              </Button>
+                              <Button id="admin-pre-enrich-btn" variant="outlined" disabled={Boolean(actionBusy)} onClick={() => handleRunAdminAction("enrich")}>
+                                {actionBusy === "enrich" ? "Enriching..." : "Run Pre-Enrichment"}
+                              </Button>
+                            </Box>
+                          </CardContent></Card>
+                        </Box>
+                      </Box>
+                    )}
+                  </>
                 )}
               </Box>
             </Box>
-          </Box>
+          </>
         )}
-      </Box>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog
-        open={deleteConfirmOpen}
-        onClose={() => setDeleteConfirmOpen(false)}
-        aria-labelledby="delete-confirm-title"
-        aria-describedby="delete-confirm-description"
-        PaperProps={{
-          sx: { borderRadius: 4, px: 1, py: 0.5 }
-        }}
-      >
-        <DialogTitle id="delete-confirm-title" sx={{ fontWeight: 900 }}>
-          Confirm Database Deletion
-        </DialogTitle>
-        <DialogContent>
-          <Typography variant="body1" id="delete-confirm-description">
-            Are you absolutely sure you want to delete this {deleteTarget?.type} record from the system database? This action is permanent and cannot be undone.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button 
-            id="delete-confirm-cancel-btn"
-            onClick={() => setDeleteConfirmOpen(false)} 
-            disabled={deleting}
-            sx={{ fontWeight: 800, textTransform: "none" }}
-          >
-            Cancel
-          </Button>
-          <Button 
-            id="delete-confirm-confirm-btn"
-            onClick={handleConfirmDelete} 
-            color="error" 
-            variant="contained"
-            disabled={deleting}
-            sx={{ fontWeight: 800, textTransform: "none", px: 2, borderRadius: 2 }}
-          >
-            {deleting ? "Deleting..." : "Permanently Delete"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </main>
+        {/* Delete Confirm Dialog */}
+        <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Confirm Deletion</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2">Are you sure you want to permanently delete this record?</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button id="admin-confirm-delete-btn" color="error" variant="contained" disabled={deleting} onClick={handleConfirmDelete}>
+              {deleting ? "Deleting..." : "Delete"}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </Box>
+    </ThemeProvider>
   );
 };
 

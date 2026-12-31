@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using WorldNewzWebAPI.Data;
 using WorldNewzWebAPI.Models;
 using WorldNewzWebAPI.Hubs;
+using WorldNewzWebAPI.Services;
 
 namespace WorldNewzWebAPI.Controllers
 {
@@ -321,13 +322,13 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     matched = allPolls.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.Subcategory) && p.Subcategory.Equals(articleUrl.Trim(), StringComparison.OrdinalIgnoreCase));
 
-                    // Self-healing: If the matched poll contains the default AI Tech question but the article is not Technology,
-                    // it is a stale poll from prior development. Delete and ignore it.
+                    // Skip mismatched stale AI tech poll for non-tech article without mutating DB during HTTP GET
                     if (matched != null && 
                         matched.Question != null && 
                         matched.Question.Contains("Artificial Intelligence", StringComparison.OrdinalIgnoreCase))
                     {
                         var dbArticle = await _context.NewsArticles
+                            .AsNoTracking()
                             .Include(a => a.Category)
                             .FirstOrDefaultAsync(a => a.Url == articleUrl);
                             
@@ -335,20 +336,6 @@ namespace WorldNewzWebAPI.Controllers
 
                         if (!string.IsNullOrWhiteSpace(realCategory) && !realCategory.Contains("Tech", StringComparison.OrdinalIgnoreCase))
                         {
-                            try
-                            {
-                                var dbPoll = await _context.Polls.FindAsync(matched.Id);
-                                if (dbPoll != null)
-                                {
-                                    _context.Polls.Remove(dbPoll);
-                                    await _context.SaveChangesAsync();
-                                    Console.WriteLine($"[PollsContextual] Deleted stale AI poll {matched.Id} for non-tech article: {articleUrl}");
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                Console.WriteLine($"[PollsContextual] Failed to delete stale poll: {ex.Message}");
-                            }
                             matched = null;
                         }
                     }
@@ -455,8 +442,7 @@ namespace WorldNewzWebAPI.Controllers
                             System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "polls.json"),
                             System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "WorldNewzWebAPI", "polls.json"),
                             System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "polls.json"),
-                            System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "polls.json"),
-                            "c:\\WorldNewz\\WorldNewzWebAPI\\polls.json"
+                            System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "polls.json")
                         };
 
                         string? foundPath = null;
@@ -805,7 +791,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     id = s.Id,
                     name = s.Name,
-                    email = s.Email,
+                    email = AdminAuthService.MaskEmail(s.Email),
                     percentage = s.Percentage,
                     status = s.Status,
                     submittedAt = DateTime.SpecifyKind(s.SubmittedAt, DateTimeKind.Utc).ToString("o")
@@ -836,7 +822,7 @@ namespace WorldNewzWebAPI.Controllers
             {
                 id = s.Id,
                 name = s.Name,
-                email = s.Email,
+                email = AdminAuthService.MaskEmail(s.Email),
                 percentage = s.Percentage,
                 status = s.Status,
                 submittedAt = DateTime.SpecifyKind(s.SubmittedAt, DateTimeKind.Utc).ToString("o")
