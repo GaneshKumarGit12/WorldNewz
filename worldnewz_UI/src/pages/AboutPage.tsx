@@ -16,6 +16,7 @@ export const AboutPage = () => {
       <SEOMeta
         title="About Us | WorldNewzs"
         description="Learn about WorldNewzs, our core editorial mission to deliver transparent and fact-checked global news, our curation pipeline, and our editorial team."
+        keywords={["about WorldNewzs", "WorldNewzs editorial team", "trusted news aggregator", "fact-checked global news", "WorldNewzs mission"]}
         canonical={`${SITE_URL}/about`}
       />
       <JSONLDBreadcrumb crumbs={[

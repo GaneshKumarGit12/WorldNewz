@@ -412,9 +412,17 @@ export const TransportationPage: React.FC = () => {
   return (
     <main style={{ minHeight: "100vh", backgroundColor: "#0b0f17", color: "#f3f4f6", paddingBottom: "60px" }}>
       <SEOMeta 
-        title="Transportation & Cab Booking | Google Maps Platform | WorldNewzs"
-        description="Book cabs, bikes, auto rickshaws, and public transit with real-time Google Maps Platform integration, Places Autocomplete, and Directions API."
-        keywords={["WorldNewz cabs", "Google Maps transportation", "Uber replica", "Ola replica", "Delhi metro transit", "distance matrix fare", "online cab booking"]}
+        title="Transportation & Cab Booking | Live Route & Fare Planner | WorldNewzs"
+        description="Plan smarter city commutes with cab, bike, and auto rickshaw fare estimates, metro transit info, and live traffic routes on WorldNewzs."
+        keywords={[
+          "WorldNewzs transportation",
+          "online cab booking India",
+          "auto rickshaw fare calculator",
+          "Delhi metro transit routes",
+          "live traffic route planner",
+          "city ride booking",
+          "commute fare estimate"
+        ]}
         canonical="https://worldnewzs.in/transportation"
       />
       <JSONLDBreadcrumb 

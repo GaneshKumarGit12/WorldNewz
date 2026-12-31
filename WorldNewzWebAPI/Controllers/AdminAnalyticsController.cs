@@ -21,6 +21,7 @@ namespace WorldNewzWebAPI.Controllers
         private readonly UserPollsDbContext _userDb;
         private readonly ApiTelemetryService _telemetry;
         private readonly GoogleAnalyticsService _ga;
+        private readonly SeoKeywordService _seoKeywords;
 
         private static readonly string[] NonIndiaMarkers = { "arkansas", "nhs ", "england's", "maryland", "chicago", "california", "texas", "florida", "nyc", "new york", "london", "uk ", "garbage collector" };
 
@@ -28,12 +29,14 @@ namespace WorldNewzWebAPI.Controllers
             WorldNewsDbContext db,
             UserPollsDbContext userDb,
             ApiTelemetryService telemetry,
-            GoogleAnalyticsService ga)
+            GoogleAnalyticsService ga,
+            SeoKeywordService seoKeywords)
         {
             _db = db;
             _userDb = userDb;
             _telemetry = telemetry;
             _ga = ga;
+            _seoKeywords = seoKeywords;
         }
 
         private DateTime GetCutoff(int days) =>
@@ -135,7 +138,7 @@ namespace WorldNewzWebAPI.Controllers
             var gsc = await _ga.GetGscReportAsync(days, searchType);
             var today = DateTime.UtcNow.Date;
 
-            var keywords = await _db.SeoKeywords
+            var rawKeywords = await _db.SeoKeywords
                 .AsNoTracking()
                 .GroupBy(k => k.Category)
                 .Select(g => new
@@ -147,6 +150,20 @@ namespace WorldNewzWebAPI.Controllers
                 })
                 .OrderBy(x => x.category)
                 .ToListAsync();
+
+            var keywords = rawKeywords.Select(k =>
+            {
+                var isEvergreen = SeoKeywordService.IsEvergreenCategory(k.category);
+                return new
+                {
+                    k.category,
+                    k.lastUpdated,
+                    k.entries,
+                    isFreshToday = k.isFreshToday,
+                    isEvergreen,
+                    status = isEvergreen ? "Evergreen" : (k.isFreshToday ? "Fresh Today" : "Stale")
+                };
+            }).ToList();
 
             var enrichedTotal = await _db.EnrichedArticles.CountAsync();
             var missingSummary = await _db.EnrichedArticles.CountAsync(e => string.IsNullOrEmpty(e.Summary));
@@ -169,6 +186,20 @@ namespace WorldNewzWebAPI.Controllers
                         new { name = "llms.txt", url = "/llms.txt", status = "Configured" }
                     }
                 }
+            });
+        }
+
+        [HttpPost("seo/refresh-keywords")]
+        public async Task<IActionResult> RefreshSeoKeywords()
+        {
+            var generated = await _seoKeywords.RefreshAllKeywordsAsync();
+            return Ok(new
+            {
+                success = true,
+                generated,
+                message = generated > 0
+                    ? $"Refreshed {generated} missing or stale SEO keyword categories."
+                    : "All dynamic SEO keyword categories are already fresh today."
             });
         }
 

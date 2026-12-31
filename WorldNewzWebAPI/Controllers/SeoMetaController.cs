@@ -29,17 +29,33 @@ namespace WorldNewzWebAPI.Controllers
         public async Task<IActionResult> GetKeywords(string category)
         {
             var normalizedCategory = (category ?? "").Trim().ToLowerInvariant();
+            if (!SeoKeywordService.IsKnownCategory(normalizedCategory))
+            {
+                return NotFound(new { error = "Unknown SEO keyword category." });
+            }
+
             var today = DateTime.UtcNow.Date;
             var key = $"keywords_{normalizedCategory}_{today:yyyy-MM-dd}";
             if (_cache.TryGetValue(key, out var cached)) return Ok(cached);
 
-            var keywords = await _db.SeoKeywords
-                .Where(k => k.Category == normalizedCategory && k.Date == today)
-                .FirstOrDefaultAsync();
+            SeoKeyword? keywords;
+            if (SeoKeywordService.IsEvergreenCategory(normalizedCategory))
+            {
+                keywords = await _db.SeoKeywords
+                    .Where(k => k.Category == normalizedCategory)
+                    .OrderByDescending(k => k.Date)
+                    .FirstOrDefaultAsync();
+            }
+            else
+            {
+                keywords = await _db.SeoKeywords
+                    .Where(k => k.Category == normalizedCategory && k.Date == today)
+                    .FirstOrDefaultAsync();
+            }
 
             if (keywords == null)
             {
-                _log.LogInformation("Keywords not found for {Category} on {Date}. Triggering generation.", normalizedCategory, today);
+                _log.LogInformation("Keywords not found for {Category} on {Date}. Generating.", normalizedCategory, today);
                 try
                 {
                     keywords = await _keywords.GenerateKeywordsAsync(normalizedCategory);

@@ -34,6 +34,7 @@ import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DownloadIcon from "@mui/icons-material/Download";
 import QueryStatsIcon from "@mui/icons-material/QueryStats";
+import AutorenewIcon from "@mui/icons-material/Autorenew";
 import SearchIcon from "@mui/icons-material/Search";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
@@ -124,6 +125,8 @@ interface KeywordCoverageRow {
   entries: number;
   lastUpdated: string;
   isFreshToday: boolean;
+  isEvergreen?: boolean;
+  status?: "Fresh Today" | "Evergreen" | "Stale";
 }
 
 interface SeoDataPayload {
@@ -144,6 +147,8 @@ interface Props {
   searchType: string;
   onSearchTypeChange: (searchType: string) => void;
   formatDateTime: (s?: string) => string;
+  onRefreshKeywords?: () => void;
+  refreshingKeywords?: boolean;
 }
 
 const METRIC_COLORS = {
@@ -292,6 +297,8 @@ export const GscPerformancePanel: React.FC<Props> = ({
   searchType,
   onSearchTypeChange,
   formatDateTime,
+  onRefreshKeywords,
+  refreshingKeywords = false,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
@@ -315,7 +322,7 @@ export const GscPerformancePanel: React.FC<Props> = ({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   // Keyword coverage filters
-  const [kwFilter, setKwFilter] = useState<"all" | "fresh" | "stale">("all");
+  const [kwFilter, setKwFilter] = useState<"all" | "fresh" | "evergreen" | "stale">("all");
   const [kwSearch, setKwSearch] = useState("");
 
   const toggleMetric = (key: keyof typeof visibleMetrics) => {
@@ -493,14 +500,18 @@ export const GscPerformancePanel: React.FC<Props> = ({
     );
   };
 
-  // Keyword coverage summary
+  // Keyword coverage summary (health % counts dynamic daily categories; static legal/about pages are Evergreen)
   const kwAll = seoData.keywordsCoverage || [];
-  const kwFreshCount = kwAll.filter((k) => k.isFreshToday).length;
-  const kwStaleCount = kwAll.length - kwFreshCount;
-  const kwFreshPct = kwAll.length > 0 ? Math.round((kwFreshCount / kwAll.length) * 100) : 0;
+  const kwEvergreenCount = kwAll.filter((k) => k.isEvergreen || k.status === "Evergreen").length;
+  const kwDynamicAll = kwAll.filter((k) => !(k.isEvergreen || k.status === "Evergreen"));
+  const kwFreshCount = kwDynamicAll.filter((k) => k.isFreshToday).length;
+  const kwStaleCount = kwDynamicAll.length - kwFreshCount;
+  const kwFreshPct = kwDynamicAll.length > 0 ? Math.round((kwFreshCount / kwDynamicAll.length) * 100) : 100;
   const kwFiltered = kwAll.filter((k) => {
-    if (kwFilter === "fresh" && !k.isFreshToday) return false;
-    if (kwFilter === "stale" && k.isFreshToday) return false;
+    const isEg = Boolean(k.isEvergreen || k.status === "Evergreen");
+    if (kwFilter === "evergreen" && !isEg) return false;
+    if (kwFilter === "fresh" && (isEg || !k.isFreshToday)) return false;
+    if (kwFilter === "stale" && (isEg || k.isFreshToday)) return false;
     if (kwSearch.trim() && !k.category.toLowerCase().includes(kwSearch.trim().toLowerCase())) return false;
     return true;
   });
@@ -1417,7 +1428,8 @@ export const GscPerformancePanel: React.FC<Props> = ({
             <Box>
               <Typography variant="h6">Daily SEO Keywords Coverage</Typography>
               <Typography variant="caption" color="text.secondary">
-                {kwFreshCount} of {kwAll.length} categories refreshed today ({kwFreshPct}% healthy)
+                {kwFreshCount} of {kwDynamicAll.length} dynamic categories refreshed today ({kwFreshPct}% healthy)
+                {kwEvergreenCount > 0 ? ` · ${kwEvergreenCount} evergreen static pages` : ""}
               </Typography>
             </Box>
 
@@ -1439,6 +1451,16 @@ export const GscPerformancePanel: React.FC<Props> = ({
                 color={kwFilter === "fresh" ? "success" : "default"}
                 onClick={() => setKwFilter("fresh")}
               />
+              {kwEvergreenCount > 0 && (
+                <Chip
+                  id="kw-filter-evergreen"
+                  size="small"
+                  label={`Evergreen (${kwEvergreenCount})`}
+                  variant={kwFilter === "evergreen" ? "filled" : "outlined"}
+                  color={kwFilter === "evergreen" ? "info" : "default"}
+                  onClick={() => setKwFilter("evergreen")}
+                />
+              )}
               <Chip
                 id="kw-filter-stale"
                 size="small"
@@ -1448,13 +1470,26 @@ export const GscPerformancePanel: React.FC<Props> = ({
                 color={kwFilter === "stale" ? "warning" : "default"}
                 onClick={() => setKwFilter("stale")}
               />
+              {onRefreshKeywords && (
+                <Button
+                  id="kw-refresh-stale-btn"
+                  size="small"
+                  variant="outlined"
+                  startIcon={<AutorenewIcon fontSize="small" />}
+                  disabled={refreshingKeywords}
+                  onClick={onRefreshKeywords}
+                  sx={{ textTransform: "none", fontWeight: 600 }}
+                >
+                  {refreshingKeywords ? "Refreshing..." : "Refresh Stale"}
+                </Button>
+              )}
               <TextField
                 id="kw-search-input"
                 size="small"
                 placeholder="Search category..."
                 value={kwSearch}
                 onChange={(e) => setKwSearch(e.target.value)}
-                sx={{ width: { xs: "100%", sm: 190 } }}
+                sx={{ width: { xs: "100%", sm: 180 } }}
               />
             </Box>
           </Box>
@@ -1478,16 +1513,21 @@ export const GscPerformancePanel: React.FC<Props> = ({
               </TableRow>
             </TableHead>
             <TableBody>
-              {kwFiltered.map((k) => (
-                <TableRow key={k.category} hover>
-                  <TableCell sx={{ fontWeight: 600 }}>{k.category}</TableCell>
-                  <TableCell align="right">{k.entries}</TableCell>
-                  <TableCell>{formatDateTime(k.lastUpdated)}</TableCell>
-                  <TableCell>
-                    <Chip size="small" color={k.isFreshToday ? "success" : "warning"} label={k.isFreshToday ? "Fresh Today" : "Stale"} />
-                  </TableCell>
-                </TableRow>
-              ))}
+              {kwFiltered.map((k) => {
+                const isEg = Boolean(k.isEvergreen || k.status === "Evergreen");
+                const chipColor = isEg ? "info" : k.isFreshToday ? "success" : "warning";
+                const chipLabel = isEg ? "Evergreen" : k.isFreshToday ? "Fresh Today" : "Stale";
+                return (
+                  <TableRow key={k.category} hover>
+                    <TableCell sx={{ fontWeight: 600 }}>{k.category}</TableCell>
+                    <TableCell align="right">{k.entries}</TableCell>
+                    <TableCell>{formatDateTime(k.lastUpdated)}</TableCell>
+                    <TableCell>
+                      <Chip size="small" color={chipColor} variant={isEg ? "outlined" : "filled"} label={chipLabel} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>

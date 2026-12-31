@@ -374,13 +374,13 @@ const PodcastsVideos: React.FC = () => {
       }}
     >
       <SEOMeta
-        title="Podcasts & Videos News (Aug 22, 2026) — WorldNewzs | WorldNewzs"
+        title="Podcasts & Videos — Audio & Visual News Briefings | WorldNewzs"
         description="Curated audio and visual news reports, explainer videos, weekly digests, and high-impact investigative podcast episodes across global markets, technology, and policy."
         keywords={[
           "podcasts and videos",
           "news podcasts",
           "explainer videos",
-          "worldnewzs podcasts",
+          "WorldNewzs podcasts",
           "audio news reports",
           "video briefings",
           "technology briefing",

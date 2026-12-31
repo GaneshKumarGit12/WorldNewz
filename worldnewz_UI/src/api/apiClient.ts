@@ -639,6 +639,13 @@ export const triggerAdminRefreshAll = (token: string) =>
 export const triggerAdminPreEnrich = (token: string) =>
   apiClient.post("/news/admin/pre-enrich", {}, adminAuthHeaders(token));
 
+export const triggerAdminRefreshSeoKeywords = (token: string) =>
+  apiClient.post<{ success: boolean; generated: number; message: string }>(
+    "/admin/analytics/seo/refresh-keywords",
+    {},
+    adminAuthHeaders(token)
+  );
+
 export const exportAdminReport = (section: string, format: "csv" | "json", days: number, token: string) =>
   apiClient.get(`/admin/analytics/export`, {
     ...adminAuthHeaders(token),

@@ -12,6 +12,7 @@ export const TermsPage = () => (
     <SEOMeta
       title="Terms & Conditions | WorldNewzs"
       description="WorldNewzs Terms and Conditions — the rules and guidelines governing your use of the WorldNewzs news aggregation platform."
+      keywords={["WorldNewzs terms and conditions", "terms of service", "website usage rules", "content attribution policy"]}
       canonical={`${SITE_URL}/terms`}
     />
     <JSONLDBreadcrumb crumbs={[

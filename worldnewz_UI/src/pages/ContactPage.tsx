@@ -55,6 +55,7 @@ export const ContactPage = () => {
       <SEOMeta
         title="Contact Us | WorldNewzs"
         description="Get in touch with the WorldNewzs team. Contact details, office hours, query resolution timelines, and location information."
+        keywords={["contact WorldNewzs", "WorldNewzs support", "editorial feedback", "press inquiries WorldNewzs", "newsroom contact"]}
         canonical={`${SITE_URL}/contact`}
       />
       <JSONLDBreadcrumb crumbs={[

@@ -106,6 +106,7 @@ import {
   exportAdminReport,
   triggerAdminRefreshAll,
   triggerAdminPreEnrich,
+  triggerAdminRefreshSeoKeywords,
 } from "../api/apiClient";
 import type {
   DbStorageResponse,
@@ -206,6 +207,7 @@ const AdminDashboard: React.FC = () => {
   const [smtpTestLoading, setSmtpTestLoading] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [refreshingKeywords, setRefreshingKeywords] = useState(false);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem("adminToken");
@@ -462,6 +464,23 @@ const AdminDashboard: React.FC = () => {
       setSmtpTestResult({ success: false, message: err.response?.data?.error || "Email delivery failed." });
     } finally {
       setSmtpTestLoading(false);
+    }
+  };
+
+  const handleRefreshSeoKeywords = async () => {
+    if (!adminToken) return;
+    setRefreshingKeywords(true);
+    try {
+      const res = await triggerAdminRefreshSeoKeywords(adminToken);
+      showToast(res.data.message || "SEO keywords refreshed.", "success");
+      const seoRes = await fetchAdminAnalytics("seo", adminToken, { days, searchType: gscSearchType });
+      setSeoData(seoRes.data);
+    } catch (err: any) {
+      if (!handleUnauthorized(err)) {
+        showToast(err.response?.data?.error || "Failed to refresh SEO keywords.", "error");
+      }
+    } finally {
+      setRefreshingKeywords(false);
     }
   };
 
@@ -1110,6 +1129,8 @@ const AdminDashboard: React.FC = () => {
                     searchType={gscSearchType}
                     onSearchTypeChange={setGscSearchType}
                     formatDateTime={formatDateTime}
+                    onRefreshKeywords={handleRefreshSeoKeywords}
+                    refreshingKeywords={refreshingKeywords}
                   />
                 )}
 

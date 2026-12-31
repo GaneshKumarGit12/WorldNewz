@@ -19,6 +19,7 @@ import SmartToyIcon from "@mui/icons-material/SmartToy";
 
 import { useColorMode } from "../context/ThemeContext";
 import { SEOMeta } from "../seo/SEOMeta";
+import { useKeywords } from "../seo/useKeywords";
 import { JSONLDBreadcrumb } from "../seo/JSONLDSchemas";
 import { askChatbot, fetchChatbotModels } from "../api/apiClient";
 import type { ChatMessageDto, ChatbotModelOption } from "../api/apiClient";
@@ -88,6 +89,7 @@ const DEFAULT_MODELS: ChatbotModelOption[] = [
 
 export const ChatbotPage: React.FC = () => {
   const { showToast } = useToast();
+  const dynamicKeywordsData = useKeywords("chatbot");
   const { mode } = useColorMode();
   const isDark = mode === "dark";
 
@@ -334,8 +336,21 @@ export const ChatbotPage: React.FC = () => {
     <main style={{ paddingBottom: "32px" }}>
       <SEOMeta 
         title="AI Assistant Chatbot - Interactive News Assistant | WorldNewzs" 
-        description="Interact with WorldNewz Assistant, the intelligent AI companion on WorldNewzs. Ask questions, get summaries of categories, discover news stories, and request visual design concepts." 
-        keywords={["chatbot", "ai assistant", "newsbot", "gemini news bot", "interactive ai news", "worldnewzs bot"]} 
+        description={
+          dynamicKeywordsData?.metaDesc ||
+          "Interact with the WorldNewzs AI Assistant for instant news summaries, category briefings, headline Q&A, and creative topic ideas."
+        }
+        keywords={
+          dynamicKeywordsData
+            ? Array.from(new Set([
+                "AI news assistant",
+                "WorldNewzs AI chatbot",
+                "interactive AI news",
+                ...(dynamicKeywordsData.primary || []),
+                ...(dynamicKeywordsData.longtail || []),
+              ]))
+            : ["AI news assistant", "WorldNewzs AI chatbot", "news summarizer AI", "interactive AI news", "headline briefings"]
+        }
         canonical="https://worldnewzs.in/chatbot" 
       />
       <JSONLDBreadcrumb crumbs={[

@@ -12,6 +12,7 @@ export const PrivacyPolicyPage = () => (
     <SEOMeta
       title="Privacy Policy | WorldNewzs"
       description="WorldNewzs Privacy Policy — how we collect, use, and protect your data when you use our news aggregation service."
+      keywords={["WorldNewzs privacy policy", "data protection policy", "cookie usage policy", "reader privacy rights"]}
       canonical={`${SITE_URL}/privacy-policy`}
       noIndex={false}
     />

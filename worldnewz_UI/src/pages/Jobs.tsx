@@ -23,6 +23,7 @@ import BusinessIcon from "@mui/icons-material/Business";
 import SearchIcon from "@mui/icons-material/Search";
 import { fetchJobs } from "../api/apiClient";
 import { SEOMeta } from "../seo/SEOMeta";
+import { useKeywords } from "../seo/useKeywords";
 import { JSONLDBreadcrumb } from "../seo/JSONLDSchemas";
 import { CategoryEditorial } from "../components/CategoryEditorial";
 import { BreadcrumbNav } from "../components/BreadcrumbNav";
@@ -43,6 +44,19 @@ interface Job {
 
 const Jobs: React.FC = () => {
   const navigate = useNavigate();
+  const dynamicKeywordsData = useKeywords("jobs");
+  const jobKeywords = useMemo(() => {
+    const base = [
+      "latest jobs India",
+      "remote jobs hiring",
+      "career opportunities",
+      "visa sponsorship jobs",
+      "tech career openings",
+      "WorldNewzs jobs",
+    ];
+    if (!dynamicKeywordsData) return base;
+    return Array.from(new Set([...base, ...(dynamicKeywordsData.primary || []), ...(dynamicKeywordsData.longtail || [])]));
+  }, [dynamicKeywordsData]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +135,11 @@ const Jobs: React.FC = () => {
     <Box className="wrap" sx={{ maxWidth: "1240px", margin: "0 auto", px: { xs: 2, sm: 3, md: 3.5 }, py: 3, minHeight: "80vh" }}>
       <SEOMeta
         title="Jobs – Latest Career Opportunities & Remote Openings"
-        description="Explore the latest job listings, career openings, visa sponsorship, and remote employment opportunities on WorldNewzs."
+        description={
+          dynamicKeywordsData?.metaDesc ||
+          "Explore the latest job listings, career openings, visa sponsorship, and remote employment opportunities on WorldNewzs."
+        }
+        keywords={jobKeywords}
         canonical="https://worldnewzs.in/jobs"
       />
 
