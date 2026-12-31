@@ -130,9 +130,9 @@ namespace WorldNewzWebAPI.Controllers
         }
 
         [HttpGet("seo")]
-        public async Task<IActionResult> GetSeo([FromQuery] int days = 7)
+        public async Task<IActionResult> GetSeo([FromQuery] int days = 28, [FromQuery] string searchType = "web")
         {
-            var gsc = await _ga.GetGscReportAsync(days);
+            var gsc = await _ga.GetGscReportAsync(days, searchType);
             var today = DateTime.UtcNow.Date;
 
             var keywords = await _db.SeoKeywords

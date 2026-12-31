@@ -82,9 +82,9 @@ import {
   AdminBarChart,
   AdminLineChart,
   AdminPieChart,
-  AdminSeoXYChart,
   IntegrationNotConnectedAlert,
 } from "../components/admin/AdminCharts";
+import { GscPerformancePanel } from "../components/admin/GscPerformancePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
 import {
   adminLogin,
@@ -173,7 +173,8 @@ const AdminDashboard: React.FC = () => {
   // Navigation & Filters
   const [activeModule, setActiveModule] = useState<ModuleKey>("overview");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [days, setDays] = useState<number>(7);
+  const [days, setDays] = useState<number>(28);
+  const [gscSearchType, setGscSearchType] = useState<string>("web");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [autoRefreshSec, setAutoRefreshSec] = useState<number>(0);
 
@@ -249,7 +250,7 @@ const AdminDashboard: React.FC = () => {
           break;
         }
         case "seo": {
-          const res = await fetchAdminAnalytics("seo", tok, { days });
+          const res = await fetchAdminAnalytics("seo", tok, { days, searchType: gscSearchType });
           setSeoData(res.data);
           break;
         }
@@ -306,7 +307,7 @@ const AdminDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeModule, days, categoryFilter, mgmtTab, handleUnauthorized]);
+  }, [activeModule, days, gscSearchType, categoryFilter, mgmtTab, handleUnauthorized]);
 
   useEffect(() => {
     if (adminToken) {
@@ -964,7 +965,9 @@ const AdminDashboard: React.FC = () => {
                       <MenuItem value={1}>Last 24h</MenuItem>
                       <MenuItem value={7}>Last 7d</MenuItem>
                       <MenuItem value={14}>Last 14d</MenuItem>
+                      <MenuItem value={28}>Last 28d</MenuItem>
                       <MenuItem value={30}>Last 30d</MenuItem>
+                      <MenuItem value={90}>Last 3m (90d)</MenuItem>
                     </Select>
                   </FormControl>
 
@@ -1098,46 +1101,16 @@ const AdminDashboard: React.FC = () => {
                   </>
                 )}
 
-                {/* 3. SEO ANALYTICS */}
+                {/* 3. SEO ANALYTICS (Google Search Console-style Performance Console) */}
                 {activeModule === "seo" && seoData && (
-                  <>
-                    {!seoData.gsc?.configured && (
-                      <IntegrationNotConnectedAlert
-                        title="Google Search Console"
-                        message={seoData.gsc?.message}
-                        requiredEnvVars={seoData.gsc?.requiredEnvVars}
-                      />
-                    )}
-                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, gap: 2 }}>
-                      <AdminKpiCard title="Total Enriched Items" value={seoData.metadataAudit.enrichedTotal} icon={<ArticleIcon />} color="primary" />
-                      <AdminKpiCard title="Missing Summaries" value={seoData.metadataAudit.missingSummary} icon={<WarningAmberIcon />} color={seoData.metadataAudit.missingSummary > 0 ? "warning" : "success"} />
-                      <AdminKpiCard title="Missing Images" value={seoData.metadataAudit.missingImage} icon={<ErrorOutlineIcon />} color={seoData.metadataAudit.missingImage > 0 ? "warning" : "success"} />
-                    </Box>
-                    <Card><CardContent>
-                      <Typography variant="h6" sx={{ mb: 1.5 }}>Search Console Clicks & Impressions (X/Y Axis)</Typography>
-                      <AdminSeoXYChart data={seoData.gsc?.daily || []} />
-                    </CardContent></Card>
-                    <Card><CardContent>
-                      <Typography variant="h6" sx={{ mb: 1.5 }}>Daily SEO Keywords Coverage</Typography>
-                      <TableContainer>
-                        <Table size="small">
-                          <TableHead><TableRow>
-                            <TableCell>Category</TableCell><TableCell>Entries</TableCell><TableCell>Last Updated</TableCell><TableCell>Status</TableCell>
-                          </TableRow></TableHead>
-                          <TableBody>
-                            {seoData.keywordsCoverage.map((k: any) => (
-                              <TableRow key={k.category}>
-                                <TableCell sx={{ fontWeight: 600 }}>{k.category}</TableCell>
-                                <TableCell>{k.entries}</TableCell>
-                                <TableCell>{formatDateTime(k.lastUpdated)}</TableCell>
-                                <TableCell><Chip size="small" color={k.isFreshToday ? "success" : "warning"} label={k.isFreshToday ? "Fresh Today" : "Stale"} /></TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </TableContainer>
-                    </CardContent></Card>
-                  </>
+                  <GscPerformancePanel
+                    seoData={seoData}
+                    days={days}
+                    onDaysChange={setDays}
+                    searchType={gscSearchType}
+                    onSearchTypeChange={setGscSearchType}
+                    formatDateTime={formatDateTime}
+                  />
                 )}
 
                 {/* 4. SOCIAL MEDIA */}
