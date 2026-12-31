@@ -366,13 +366,84 @@ namespace WorldNewzWebAPI.Services
                 await Task.WhenAll(dateTask, queryTask, pageTask, countryTask, deviceTask, appearanceTask);
 
                 var dateRes = dateTask.Result;
+
+                // If 403 and the service account was already verified via Site Verification API,
+                // register the site once via Search Console sites.add (PUT) and retry immediately.
+                string? sitesDiag = null;
+                if (!dateRes.Ok && dateRes.StatusCode == 403)
+                {
+                    var rwToken = await GetAccessTokenAsync(new[] { "https://www.googleapis.com/auth/webmasters" });
+                    if (!string.IsNullOrEmpty(rwToken))
+                    {
+                        try
+                        {
+                            using var rwClient = _httpClientFactory.CreateClient();
+                            rwClient.Timeout = TimeSpan.FromSeconds(15);
+                            rwClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rwToken);
+
+                            using var addResp = await rwClient.PutAsync(
+                                $"https://searchconsole.googleapis.com/webmasters/v3/sites/{siteUrl}",
+                                new StringContent("", Encoding.UTF8, "application/json"));
+
+                            _logger.LogInformation("[GoogleAnalytics] GSC sites.add for '{Site}' returned {Status}.", rawSiteUrl, (int)addResp.StatusCode);
+
+                            if (addResp.IsSuccessStatusCode)
+                            {
+                                // Wait briefly and retry the full query set with the read-write token
+                                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rwToken);
+                                dateTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "date", safeType, 120);
+                                queryTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "query", safeType, 50);
+                                pageTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "page", safeType, 50);
+                                countryTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "country", safeType, 30);
+                                deviceTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "device", safeType, 10);
+                                appearanceTask = QueryGscAsync(client, endpointUrl, startDate, endDate, "searchAppearance", safeType, 20);
+                                await Task.WhenAll(dateTask, queryTask, pageTask, countryTask, deviceTask, appearanceTask);
+                                dateRes = dateTask.Result;
+                            }
+                            else
+                            {
+                                var addErr = await addResp.Content.ReadAsStringAsync();
+                                _logger.LogWarning("[GoogleAnalytics] GSC sites.add failed ({Status}): {Body}", (int)addResp.StatusCode, addErr);
+                            }
+
+                            // Also list currently accessible sites for crystal-clear diagnostics if still 403
+                            if (!dateRes.Ok && dateRes.StatusCode == 403)
+                            {
+                                using var listResp = await rwClient.GetAsync("https://searchconsole.googleapis.com/webmasters/v3/sites");
+                                if (listResp.IsSuccessStatusCode)
+                                {
+                                    var listJson = await listResp.Content.ReadAsStringAsync();
+                                    using var listDoc = JsonDocument.Parse(listJson);
+                                    if (listDoc.RootElement.TryGetProperty("siteEntry", out var entries) && entries.GetArrayLength() > 0)
+                                    {
+                                        var names = entries.EnumerateArray()
+                                            .Select(e => $"{e.GetProperty("siteUrl").GetString()} ({e.GetProperty("permissionLevel").GetString()})")
+                                            .ToList();
+                                        sitesDiag = $"Accessible sites for this service account: {string.Join(", ", names)}.";
+                                    }
+                                    else
+                                    {
+                                        sitesDiag = "This service account currently has 0 accessible properties in Google Search Console (sites.list returned empty).";
+                                    }
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "[GoogleAnalytics] GSC auto-registration / sites.list diagnostic failed.");
+                        }
+                    }
+                }
+
                 if (!dateRes.Ok)
                 {
-                    var hint = dateRes.StatusCode == 403
+                    var baseHint = dateRes.StatusCode == 403
                         ? "Ensure your Google Cloud service account email is added as a user (Restricted or Full) in Google Search Console → Settings → Users and permissions, and that the Search Console API is enabled."
                         : dateRes.StatusCode == 404
                             ? "Verify GSC_SITE_URL exactly matches your verified property (e.g. sc-domain:worldnewzs.in or https://worldnewzs.in/)."
                             : "Verify your Search Console API configuration and try again.";
+
+                    var hint = string.IsNullOrEmpty(sitesDiag) ? baseHint : $"{sitesDiag} {baseHint}";
 
                     return new
                     {
