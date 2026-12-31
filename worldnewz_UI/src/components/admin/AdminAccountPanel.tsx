@@ -40,7 +40,7 @@ export const AdminAccountPanel: React.FC<{
   token: string;
   profile: AdminProfileResponse | null;
   onTokenRefreshed: (newToken: string) => void;
-  onProfileChanged: () => void;
+  onProfileChanged: (overrideToken?: string) => void;
 }> = ({ token, profile, onTokenRefreshed, onProfileChanged }) => {
   // Change Password state
   const [currentPwd, setCurrentPwd] = useState("");
@@ -52,6 +52,7 @@ export const AdminAccountPanel: React.FC<{
 
   // Edit Username & Recovery Email state
   const [acctCurrentPwd, setAcctCurrentPwd] = useState("");
+  const [showAcctPwd, setShowAcctPwd] = useState(false);
   const [newUsername, setNewUsername] = useState(profile?.username || "");
   const [newRecoveryEmail, setNewRecoveryEmail] = useState(profile?.recoveryEmail || "");
   const [acctBusy, setAcctBusy] = useState(false);
@@ -76,6 +77,7 @@ export const AdminAccountPanel: React.FC<{
     setPwdBusy(true);
     try {
       const res = await adminChangePassword(currentPwd, newPwd, confirmPwd, token);
+      const nextToken = res.data?.token || token;
       if (res.data?.token) {
         onTokenRefreshed(res.data.token);
       }
@@ -83,7 +85,7 @@ export const AdminAccountPanel: React.FC<{
       setCurrentPwd("");
       setNewPwd("");
       setConfirmPwd("");
-      onProfileChanged();
+      onProfileChanged(nextToken);
     } catch (err: any) {
       setPwdMsg({ type: "error", text: err.response?.data?.error || "Failed to update password." });
     } finally {
@@ -102,12 +104,13 @@ export const AdminAccountPanel: React.FC<{
         newRecoveryEmail.trim() || undefined,
         token
       );
+      const nextToken = res.data?.token || token;
       if (res.data?.token) {
         onTokenRefreshed(res.data.token);
       }
       setAcctMsg({ type: "success", text: res.data.message || "Admin account updated." });
       setAcctCurrentPwd("");
-      onProfileChanged();
+      onProfileChanged(nextToken);
     } catch (err: any) {
       setAcctMsg({ type: "error", text: err.response?.data?.error || "Failed to update account details." });
     } finally {
@@ -141,7 +144,7 @@ export const AdminAccountPanel: React.FC<{
               onChange={(e) => setCurrentPwd(e.target.value)}
               required
               size="small"
-              autoComplete="current-password"
+              autoComplete="new-password"
             />
             <TextField
               id="admin-new-password"
@@ -259,11 +262,26 @@ export const AdminAccountPanel: React.FC<{
             <TextField
               id="admin-account-current-password"
               label="Confirm Current Password"
-              type="password"
+              type={showAcctPwd ? "text" : "password"}
               value={acctCurrentPwd}
               onChange={(e) => setAcctCurrentPwd(e.target.value)}
               required
               size="small"
+              autoComplete="new-password"
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      id="admin-toggle-account-pwd-visibility"
+                      size="small"
+                      onClick={() => setShowAcctPwd((v) => !v)}
+                      aria-label={showAcctPwd ? "Hide password" : "Show password"}
+                    >
+                      {showAcctPwd ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
             />
             <Button
               id="admin-save-account-submit"

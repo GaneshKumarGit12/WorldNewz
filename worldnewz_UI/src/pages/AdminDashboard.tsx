@@ -1337,7 +1337,7 @@ const AdminDashboard: React.FC = () => {
                         token={adminToken}
                         profile={profile}
                         onTokenRefreshed={(newTok) => { localStorage.setItem("adminToken", newTok); setAdminToken(newTok); }}
-                        onProfileChanged={() => loadProfile(adminToken)}
+                        onProfileChanged={(overrideToken) => loadProfile(overrideToken || adminToken)}
                       />
                     )}
 

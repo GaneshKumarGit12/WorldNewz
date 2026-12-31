@@ -331,7 +331,7 @@ namespace WorldNewzWebAPI.Controllers
 
             if (!AdminAuthService.VerifyPassword(request.CurrentPassword, account.PasswordHash))
             {
-                return Unauthorized(new { error = "Current password is incorrect." });
+                return BadRequest(new { error = "Current password is incorrect." });
             }
 
             account.PasswordHash = AdminAuthService.HashPassword(request.NewPassword);
@@ -381,7 +381,7 @@ namespace WorldNewzWebAPI.Controllers
 
             if (!AdminAuthService.VerifyPassword(request.CurrentPassword, account.PasswordHash))
             {
-                return Unauthorized(new { error = "Current password is incorrect." });
+                return BadRequest(new { error = "Current password is incorrect." });
             }
 
             var previousEmail = account.RecoveryEmail;
