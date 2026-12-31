@@ -79,9 +79,9 @@ const PAGE_METADATA = {
     ogType: 'website'
   },
   'shopping': {
-    title: 'Shopping News – Consumer Trends, Retail Reports & E-Commerce',
-    description: 'Find retail market news, consumer buying trends, e-commerce developments, and product guides on WorldNewzs.',
-    keywords: 'shopping news, retail trends, e-commerce, consumer reports, buyer guides',
+    title: 'Shopping & Deals News – Best Cyber Monday, Black Friday & Daily Sales',
+    description: 'Track the best Cyber Monday, Black Friday, and daily shopping deals, price drops, and honest buying guides verified daily on WorldNewzs.',
+    keywords: 'shopping news, cyber monday deals, black friday deals, amazon deals, daily price drops, retail trends, consumer buying guides',
     canonical: 'https://worldnewzs.in/shopping',
     ogImage: 'https://worldnewzs.in/og-image.png',
     ogType: 'website'
@@ -263,9 +263,9 @@ const PAGE_METADATA = {
     ogType: 'website'
   },
   'amazon-products': {
-    title: 'Deals Hub – Curated Product Savings & Buying Guides',
-    description: 'Find curated shopping guides, verified discount coupons, and top direct Amazon product deals in the WorldNewzs Deals Hub.',
-    keywords: 'amazon deals, coupon deals, product savings, shopping guide, discounted products',
+    title: 'Best Amazon Deals & Flash Discounts Today – Save Up to 90% | WorldNewzs',
+    description: 'Compare today’s verified Amazon deals, Cyber Monday & Black Friday price drops, tech discounts, and coupon savings. Updated daily by WorldNewzs.',
+    keywords: 'amazon deals today, cyber monday deals, black friday deals, verified price drops, lightning deals, tech discounts, coupon deals, WorldNewzs deals hub',
     canonical: 'https://worldnewzs.in/amazon-products',
     ogImage: 'https://worldnewzs.in/og-image.png',
     ogType: 'website'
@@ -535,16 +535,16 @@ const CATEGORY_EDITORIAL = {
     ]
   },
   shopping: {
-    heading: 'Retail Trends, E-Commerce & Smart Consumer Buying',
+    heading: 'Verified Deals, Cyber Monday & Seasonal Sales Coverage',
     intro: [
-      'WorldNewzs Shopping examines global retail dynamics, e-commerce logistics, consumer protection, product launch cycles, and price-comparison strategies. We help shoppers separate genuine value from marketing hype.',
-      'Pair our retail reporting with the WorldNewzs Deals Hub at /amazon-products for verified daily offers across electronics, home essentials, fashion, and lifestyle categories.'
+      'WorldNewzs Shopping tracks genuine discounts across Cyber Monday, Black Friday, Cyber Week, festive sales, and daily lightning price drops. We verify list prices against live offers so shoppers separate real savings from inflated MRP.',
+      'Pair our retail reporting and deal alerts with the WorldNewzs Deals Hub at /amazon-products for verified daily offers across electronics, smartwatches, audio, home essentials, fashion, and lifestyle categories.'
     ],
-    topics: ['E-Commerce & Retail Earnings', 'Consumer Rights & Return Policies', 'Product Buying Guides', 'Seasonal Sale Analysis', 'Price History & Deal Verification'],
+    topics: ['Cyber Monday & Black Friday Deals', 'Amazon Daily Lightning Offers', 'Tech, Audio & Smartwatch Price Drops', 'Seasonal & Year-End Sale Analysis', 'Price History & Deal Verification'],
     faqs: [
-      { q: 'Where can I browse active product deals?', a: 'Visit our Deals Hub at /amazon-products for daily verified Amazon India offers with transparent MRP comparisons.' },
+      { q: 'Where can I browse active Cyber Monday, Black Friday, and daily deals?', a: 'Visit our Deals Hub at /amazon-products for daily verified offers and real MRP-to-deal-price comparisons updated every day.' },
       { q: 'How does WorldNewzs distinguish editorial news from affiliate offers?', a: 'News articles and shopping guides are separated from clearly disclosed affiliate deal cards labeled with rel="sponsored".' },
-      { q: 'What categories receive the most buying guides?', a: 'Electronics, audio, home and kitchen appliances, fashion, beauty, fitness gear, and daily essentials.' }
+      { q: 'What categories receive the most buying guides?', a: 'Electronics, laptops, smartwatches, audio, home and kitchen appliances, fashion, beauty, fitness gear, and daily essentials.' }
     ]
   },
   entertainment: {
@@ -1162,10 +1162,11 @@ export default async function handler(req, res) {
         }
       }
 
-      const discountText = maxDiscount > 0 ? ` — Up to ${maxDiscount}% Off` : '';
-      const countText = totalDeals > 0 ? `${totalDeals.toLocaleString('en-IN')} Verified Offers` : 'Daily Verified Offers';
-      title = `Amazon India Deals Hub${discountText} | WorldNewzs`;
-      description = `Shop ${countText} on Amazon India${discountText} across electronics, home & kitchen, fashion, and lifestyle. Verified daily by WorldNewzs.`;
+      const currentYear = new Date().getFullYear();
+      const discountText = maxDiscount > 0 ? `Up to ${maxDiscount}% Off` : 'Daily Price Drops';
+      const countText = totalDeals > 0 ? `${totalDeals.toLocaleString('en-IN')} Verified Deals` : 'Daily Verified Deals';
+      title = `Amazon Deals (${currentYear}): ${discountText} — Updated Today | WorldNewzs`;
+      description = `Shop ${countText} on Amazon India (${discountText}): Cyber Monday, Black Friday & flash tech discounts verified today. Compare real MRP savings on WorldNewzs.`;
       if (liveProducts[0]?.imageUrl && /^https?:\/\//i.test(liveProducts[0].imageUrl)) {
         imageUrl = liveProducts[0].imageUrl;
       }
@@ -1278,6 +1279,7 @@ export default async function handler(req, res) {
 
         ${buildFaqSection([
           { q: "How frequently are product deals updated?", a: "Our deals desk updates active Amazon India deals daily at 12:00 AM IST, automatically removing expired or out-of-stock listings." },
+          { q: "Do you track Cyber Monday, Black Friday, and festive sale deals?", a: "Yes — our Deals Hub spotlights verified Cyber Monday, Black Friday, Prime, year-end, and festive price drops across electronics, laptops, smartwatches, audio, and home essentials." },
           { q: "Are sponsored or affiliate links clearly disclosed?", a: "Yes, all affiliate links are clearly labeled with rel='sponsored' and FTC disclosures to ensure full editorial transparency." },
           { q: "How can readers report an expired deal or request a product check?", a: "Use the Amazon Deal Checker widget on the Deals Hub or contact our editorial desk via the Contact Us page." }
         ])}
@@ -1780,11 +1782,42 @@ export default async function handler(req, res) {
     }
 
     if (article) {
-      title = article.headline || article.title;
-      description = article.summary || article.description || '';
+      const rawTitle = String(article.headline || article.title || '').trim();
+      const rawDesc = String(article.summary || article.description || '').replace(/\s+/g, ' ').trim();
+      const catLower = String(article.category || '').toLowerCase();
+      const isDealArticle =
+        catLower === 'shopping' ||
+        /\b(cyber monday|black friday|cyber week|prime day|price drop|best deals|garmin sale|holiday sale|lightning deal|amazon deals?)\b/i.test(`${rawTitle} ${rawDesc}`);
+
+      const curYear = String(new Date().getFullYear());
+      const hasYear = /\b20\d{2}\b/.test(rawTitle);
+
+      // Keep titles crisp and high-CTR for shopping/deal articles without rewriting factual news headlines
+      title =
+        isDealArticle && !hasYear && rawTitle.length > 0 && rawTitle.length <= 50
+          ? `${rawTitle} (${curYear} Deals)`
+          : rawTitle;
+
+      // Ensure deal/shopping articles emit a complete, click-worthy 145-160 char meta description
+      if (isDealArticle) {
+        const baseDesc = rawDesc.length >= 60 ? rawDesc : `Compare verified discounts and live price drops for ${rawTitle}.`;
+        const suffix = rawDesc.toLowerCase().includes('worldnewzs') ? '' : ` Updated for ${curYear} — see real price drops on WorldNewzs.`;
+        const combined = `${baseDesc}${suffix}`.replace(/\s+/g, ' ').trim();
+        description = combined.length > 160 ? `${combined.slice(0, 157).replace(/\s+\S*$/, '')}...` : combined;
+      } else {
+        description = rawDesc;
+      }
+
       imageUrl = article.urlToImage || article.imageUrl || imageUrl;
       canonical = `https://worldnewzs.in/article/${safeId}`;
       ogType = 'article';
+
+      const dealsCtaHtml = isDealArticle
+        ? `<div style="margin-top: 24px; padding: 16px 20px; background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 6px;">
+            <strong>Looking for Live Verified Discounts?</strong> Compare today’s active Cyber Monday, Black Friday &amp; daily price drops with real MRP savings in the
+            <a href="/amazon-products" style="color: #2563eb; font-weight: 700; text-decoration: none;">WorldNewzs Deals Hub &rarr;</a>
+          </div>`
+        : '';
 
       articleJsonLd = {
         "@context": "https://schema.org",
@@ -1821,6 +1854,7 @@ export default async function handler(req, res) {
           <div style="font-size: 1.1rem; line-height: 1.8; color: #222; text-align: justify;">
             <p>${escapeHtml(description)}</p>
             <p>As developments surrounding this report continue to unfold, industry experts emphasize the importance of monitoring long-term policy adjustments and market reactions. WorldNewzs remains dedicated to delivering verified, transparent, and timely analysis to help our readers stay ahead of breaking global events.</p>
+            ${dealsCtaHtml}
           </div>
         </article>
         ${buildInternalLinkHub()}

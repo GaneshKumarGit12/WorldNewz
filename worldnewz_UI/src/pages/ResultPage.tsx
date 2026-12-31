@@ -375,13 +375,30 @@ const ResultPage: React.FC = () => {
   };
 
   const author = getAuthorForCategory(article.category);
+  const rawHeadline = (article.headline || article.title || "").trim();
+  const rawSummary = (article.summary || article.description || "").replace(/\s+/g, " ").trim();
+  const isDealArticle =
+    String(article.category || "").toLowerCase() === "shopping" ||
+    /\b(cyber monday|black friday|cyber week|prime day|price drop|best deals|garmin sale|holiday sale|lightning deal|amazon deals?)\b/i.test(`${rawHeadline} ${rawSummary}`);
+  const currentYearStr = String(new Date().getFullYear());
+  const seoTitle =
+    isDealArticle && !/\b20\d{2}\b/.test(rawHeadline) && rawHeadline.length > 0 && rawHeadline.length <= 50
+      ? `${rawHeadline} (${currentYearStr} Deals)`
+      : rawHeadline;
+  const seoDescription = (() => {
+    if (!isDealArticle) return rawSummary;
+    const base = rawSummary.length >= 60 ? rawSummary : `Compare verified discounts and live price drops for ${rawHeadline}.`;
+    const suffix = rawSummary.toLowerCase().includes("worldnewzs") ? "" : ` Updated for ${currentYearStr} — see real price drops on WorldNewzs.`;
+    const combined = `${base}${suffix}`.replace(/\s+/g, " ").trim();
+    return combined.length > 160 ? `${combined.slice(0, 157).replace(/\s+\S*$/, "")}...` : combined;
+  })();
 
   return (
     <Box className="wrap" sx={{ maxWidth: "1240px", margin: "0 auto", px: { xs: 2, sm: 3, md: 3.5 }, py: 4, minHeight: "70vh" }}>
       <SEOMeta
-        title={article.headline || article.title}
-        description={(article.summary || article.description || "").replace(/\s+/g, " ").trim()}
-        keywords={[...(article.category ? [article.category] : []), ...(article.headline || article.title ? [(article.headline || article.title).split(/\s+/).filter(Boolean).slice(0, 8).join(" ")] : []), "world news", "latest headlines", "WorldNewzs"]}
+        title={seoTitle}
+        description={seoDescription}
+        keywords={[...(article.category ? [article.category] : []), ...(rawHeadline ? [rawHeadline.split(/\s+/).filter(Boolean).slice(0, 8).join(" ")] : []), ...(isDealArticle ? [`Cyber Monday deals ${currentYearStr}`, `Black Friday deals ${currentYearStr}`, "verified price drops"] : []), "world news", "latest headlines", "WorldNewzs"]}
         ogImage={article.urlToImage || article.imageUrl}
         ogType="article"
         articlePublishedTime={article.publishedAt}

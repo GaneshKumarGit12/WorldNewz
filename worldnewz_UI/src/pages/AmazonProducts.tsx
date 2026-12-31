@@ -58,6 +58,11 @@ const AMAZON_DEALS_FAQS = [
       "Our shopping editorial desk refreshes verified price drops, active stock status, and top discounts daily at 12:00 AM IST. Prices and availability are continuously monitored so expired listings are automatically purged.",
   },
   {
+    question: "Does WorldNewzs track Cyber Monday, Black Friday, and festive sale deals?",
+    answer:
+      "Yes. Throughout Cyber Monday, Black Friday, Cyber Week, Prime Day, year-end sales, and festive events, we highlight verified price drops across electronics, laptops, smartwatches, audio, and home essentials with real M.R.P. comparisons.",
+  },
+  {
     question: "How does WorldNewzs verify real discounts vs inflated MRP?",
     answer:
       "We strictly calculate discount percentages only when a product has a verified M.R.P. higher than its live Amazon India deal price. We never synthesize fake percentages or display artificial 0% OFF badges.",
@@ -344,21 +349,23 @@ const AmazonProducts: React.FC = () => {
         ? `${totalActiveDeals.toLocaleString("en-IN")} Verified Offers`
         : "Daily Verified Offers";
 
-    const discountSegment = activeCategoryMaxDiscount > 0 ? ` — Up to ${activeCategoryMaxDiscount}% Off` : "";
+    const currentYear = new Date().getFullYear();
+    const discountSegment = activeCategoryMaxDiscount > 0 ? `Up to ${activeCategoryMaxDiscount}% Off` : "Daily Price Drops";
 
     const title = isCategoryFiltered
-      ? `${activeCategoryLabel} Amazon Deals${discountSegment} (${countLabel})`
-      : `Amazon India Deals Hub${discountSegment} (${currentMonthYear})`;
+      ? `${activeCategoryLabel} Deals (${currentYear}): ${discountSegment} | WorldNewzs`
+      : `Amazon Deals (${currentYear}): ${discountSegment} — Updated Today | WorldNewzs`;
 
     const leadTitles = displayedProducts
       .slice(0, 2)
-      .map((p) => p.title.slice(0, 48).trim())
+      .map((p) => p.title.slice(0, 44).trim())
       .filter(Boolean)
       .join(" & ");
 
-    const description = isCategoryFiltered
-      ? `Browse ${countLabel} in ${activeCategoryLabel} on Amazon India${discountSegment}. ${leadTitles ? `Featuring ${leadTitles}. ` : ""}Updated daily by WorldNewzs.`
-      : `Shop ${countLabel} on Amazon India${discountSegment} across electronics, home & kitchen, fashion, and lifestyle. ${leadTitles ? `Today's top picks include ${leadTitles}. ` : ""}Verified daily by WorldNewzs.`;
+    const rawDesc = isCategoryFiltered
+      ? `Save on ${countLabel} in ${activeCategoryLabel} (${discountSegment}). ${leadTitles ? `Top picks: ${leadTitles}. ` : ""}Verified daily with real MRP savings on WorldNewzs.`
+      : `Shop ${countLabel} on Amazon India (${discountSegment}): Cyber Monday, Black Friday & flash tech discounts. ${leadTitles ? `Featured: ${leadTitles}. ` : ""}Updated ${currentMonthYear} on WorldNewzs.`;
+    const description = rawDesc.length > 160 ? `${rawDesc.slice(0, 157).replace(/\s+\S*$/, "")}...` : rawDesc;
 
     const dynamicBrands = Array.from(
       new Set(
@@ -372,6 +379,10 @@ const AmazonProducts: React.FC = () => {
     const keywords = [
       "Amazon India deals",
       "Amazon Deals of the Day",
+      `Cyber Monday deals ${currentYear}`,
+      `Black Friday deals ${currentYear}`,
+      "daily lightning deals",
+      "verified price drops",
       isCategoryFiltered ? `${activeCategoryLabel} deals India` : "verified Amazon offers",
       "WorldNewzs Deals Hub",
       ...dynamicBrands.map((b) => `${b} deals`),
