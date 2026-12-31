@@ -1860,9 +1860,9 @@ export default async function handler(req, res) {
         ${buildInternalLinkHub()}
       `;
     } else {
-      // If a retired seasonal deal article (e.g. Cyber Monday / Black Friday / Prime Day) rotated out of the live feed,
+      // If a retired seasonal or product deal article rotated out of the live feed,
       // permanently redirect it to the active Deals Hub so ranking equity & shoppers go to live offers instead of a 404.
-      const isExpiredDealSlug = /\b(cyber-monday|black-friday|cyber-week|prime-day|amazon-deals?)\b/i.test(safeId);
+      const isExpiredDealSlug = /\b(cyber-monday|black-friday|cyber-week|prime-day|boxing-day-sale|amazon-deals?|deals-202\d|\d+-off)\b|best-[a-z0-9-]+-deals\b/i.test(safeId);
       if (backendRespondedOk && isExpiredDealSlug) {
         res.setHeader('Cache-Control', 'public, max-age=86400');
         res.setHeader('Location', 'https://worldnewzs.in/amazon-products');
