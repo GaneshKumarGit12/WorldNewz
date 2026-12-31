@@ -479,6 +479,7 @@ namespace WorldNewzWebAPI.Controllers
                     new { key = "ADMIN_TOKEN_SECRET", label = "Persistent Token Secret", group = "Security", configured = Has("ADMIN_TOKEN_SECRET") },
                     new { key = "ADMIN_RECOVERY_EMAIL", label = "Bootstrap Recovery Email", group = "Security", configured = Has("ADMIN_RECOVERY_EMAIL") },
                     new { key = "BREVO_API_KEY", label = "Brevo HTTP API", group = "Email Delivery", configured = Has("BREVO_API_KEY") || Has("SENDINBLUE_API_KEY") },
+                    new { key = "SMTP_FROM", label = "Verified Sender Email", group = "Email Delivery", configured = Has("BREVO_SENDER_EMAIL") || Has("SMTP_FROM") },
                     new { key = "SENDGRID_API_KEY", label = "SendGrid HTTP API", group = "Email Delivery", configured = Has("SENDGRID_API_KEY") },
                     new { key = "SMTP_PASS", label = "Gmail / SMTP App Password", group = "Email Delivery", configured = Has("SMTP_PASS") },
                     new { key = "GA4_PROPERTY_ID", label = "GA4 Property ID", group = "Analytics", configured = Has("GA4_PROPERTY_ID") },
