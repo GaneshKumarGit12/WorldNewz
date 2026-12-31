@@ -40,6 +40,11 @@
       "permanent": true
     },
     {
+      "source": "/article/19-cyber-monday-deals-at-their-lowest-prices-ever-some-are",
+      "destination": "https://worldnewzs.in/amazon-products",
+      "permanent": true
+    },
+    {
       "source": "/games",
       "destination": "https://worldnewzs.in/play-games",
       "permanent": true
