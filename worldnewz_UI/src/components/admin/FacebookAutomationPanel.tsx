@@ -9,6 +9,7 @@ import {
   toggleFacebookPage,
   deleteFacebookPage,
   testFacebookPost,
+  runFacebookAutoPostNow,
 } from "../../api/apiClient";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
@@ -172,6 +173,7 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
   // Safety Guard 2: Confirmation dialog before activating, test posting, or deleting
   const [confirmAction, setConfirmAction] = useState<ConfirmActionState | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [runningAutoPost, setRunningAutoPost] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -444,26 +446,56 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
     );
   };
 
+  const handleRunAutoPostNow = async () => {
+    setRunningAutoPost(true);
+    try {
+      const res = await runFacebookAutoPostNow(false);
+      const summary = res.data?.summary || "Auto-post check completed.";
+      const sev = res.data?.failed > 0 ? "warning" : res.data?.posted > 0 ? "success" : "info";
+      showToast(summary, sev);
+      await loadAll();
+      onSettingsChanged?.();
+    } catch (err: any) {
+      if (!onUnauthorized?.(err)) {
+        showToast("Auto-post check failed: " + (err.response?.data?.details || err.response?.data?.error || err.message), "error");
+      }
+    } finally {
+      setRunningAutoPost(false);
+    }
+  };
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-      {/* Top Row: Meta Status + Refresh */}
+      {/* Top Row: Meta Status + Actions */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
           <FacebookIcon color="primary" />
           <Typography variant="h6">
-            Facebook Page Automation & Routing
+            Facebook Page Automation &amp; Routing
           </Typography>
         </Box>
-        <Button
-          id="fb-settings-refresh-btn"
-          startIcon={<RefreshIcon />}
-          variant="outlined"
-          size="small"
-          onClick={loadAll}
-          disabled={loading}
-        >
-          Refresh Pages & Logs
-        </Button>
+        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Button
+            id="fb-run-autopost-now-btn"
+            startIcon={runningAutoPost ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+            variant="contained"
+            size="small"
+            onClick={handleRunAutoPostNow}
+            disabled={loading || runningAutoPost || savedSettings.filter((p) => p.isActive).length === 0}
+          >
+            {runningAutoPost ? "Checking..." : "Run Auto-Post Check Now"}
+          </Button>
+          <Button
+            id="fb-settings-refresh-btn"
+            startIcon={<RefreshIcon />}
+            variant="outlined"
+            size="small"
+            onClick={loadAll}
+            disabled={loading}
+          >
+            Refresh Pages &amp; Logs
+          </Button>
+        </Box>
       </Box>
 
       {configStatus && (

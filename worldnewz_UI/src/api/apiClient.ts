@@ -255,6 +255,8 @@ export const updateFacebookPage = (pageId: string, payload: { isActive?: boolean
 export const toggleFacebookPage = (pageId: string) => apiClient.post(`/facebooksettings/toggle/${pageId}`, {}, getStoredAdminAuthConfig());
 export const deleteFacebookPage = (pageId: string) => apiClient.delete(`/facebooksettings/${pageId}`, getStoredAdminAuthConfig());
 export const testFacebookPost = (pageId: string) => apiClient.post(`/facebooksettings/test/${pageId}`, {}, getStoredAdminAuthConfig());
+export const runFacebookAutoPostNow = (ignoreSpacing = false) =>
+  apiClient.post(`/facebooksettings/run-now`, {}, { ...getStoredAdminAuthConfig(), params: { ignoreSpacing } });
 
 // New Category feeds
 export const fetchServices = (params?: SearchParams) => apiClient.get("/news/services", { params });

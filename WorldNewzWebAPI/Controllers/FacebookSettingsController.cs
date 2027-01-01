@@ -481,6 +481,32 @@ namespace WorldNewzWebAPI.Controllers
             }
         }
 
+        [HttpPost("run-now")]
+        public async Task<IActionResult> RunAutoPostNow([FromQuery] bool ignoreSpacing = false)
+        {
+            try
+            {
+                var results = await _fbService.RunScheduledAutoPostCycleAsync(ignoreSpacing);
+                var posted = results.Count(r => r.Action == "posted");
+                var failed = results.Count(r => r.Action == "failed");
+                var summary = results.Count == 0
+                    ? "No active Facebook pages configured."
+                    : string.Join(" | ", results.Select(r => $"{r.PageName}: {r.Action} ({r.Reason})"));
+
+                return Ok(new
+                {
+                    posted,
+                    failed,
+                    summary,
+                    results
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Failed to execute auto-post cycle", details = ex.Message });
+            }
+        }
+
         [HttpPost("test/{pageId}")]
         public async Task<IActionResult> TestPost(string pageId)
         {

@@ -402,5 +402,210 @@ namespace WorldNewzWebAPI.Services
             if (string.IsNullOrWhiteSpace(error)) return null;
             return error.Length > 500 ? error.Substring(0, 500) : error;
         }
+
+        public record AutoPostPageResult(
+            string PageId,
+            string PageName,
+            string Action,
+            string Reason,
+            string? ArticleTitle = null,
+            string? SharedLink = null);
+
+        /// <summary>
+        /// DB-driven auto-post cycle executed by Quartz FacebookAutoPostJob (and manual Run Now).
+        /// Checks active pages against daily caps and spacing, then posts at most 1 fresh unposted
+        /// article per eligible page from NewsArticles (falling back to EnrichedArticles).
+        /// </summary>
+        public async Task<List<AutoPostPageResult>> RunScheduledAutoPostCycleAsync(bool ignoreSpacing = false)
+        {
+            var results = new List<AutoPostPageResult>();
+            List<FacebookPageSetting> activePages;
+            try
+            {
+                activePages = await _context.FacebookPageSettings.Where(p => p.IsActive).ToListAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FacebookAutoPost] Failed querying pages: {ex.Message}");
+                return results;
+            }
+
+            if (activePages.Count == 0)
+            {
+                return results;
+            }
+
+            // Preload recent candidate articles from NewsArticles + fallback EnrichedArticles
+            var newsCandidates = await _context.NewsArticles
+                .AsNoTracking()
+                .Include(a => a.Category)
+                .OrderByDescending(a => a.PublishedAt ?? a.CachedAt)
+                .Take(150)
+                .ToListAsync();
+
+            var enrichedCandidates = await _context.EnrichedArticles
+                .AsNoTracking()
+                .Where(e => e.RetentionTier != "expired" && !string.IsNullOrEmpty(e.Url) && !string.IsNullOrEmpty(e.Headline))
+                .OrderByDescending(e => e.PublishedAt ?? e.EnrichedAt)
+                .Take(150)
+                .ToListAsync();
+
+            var utcToday = DateTime.UtcNow.Date;
+            var graphVersion = GetGraphApiVersion();
+
+            foreach (var page in activePages)
+            {
+                try
+                {
+                    // Daily cap check
+                    if (page.MaxPostsPerDay > 0)
+                    {
+                        int postedToday = await _context.FacebookPostLogs
+                            .AsNoTracking()
+                            .CountAsync(l => l.PageId == page.PageId && l.Status == "Posted" && l.PostedAtUtc >= utcToday);
+                        if (postedToday >= page.MaxPostsPerDay)
+                        {
+                            results.Add(new AutoPostPageResult(page.PageId, page.PageName, "skipped", $"Daily cap reached ({postedToday}/{page.MaxPostsPerDay})"));
+                            continue;
+                        }
+                    }
+
+                    // Spacing check
+                    if (!ignoreSpacing && page.MinIntervalMinutes > 0 && page.LastPostTime.HasValue)
+                    {
+                        var lastUtc = page.LastPostTime.Value.Kind == DateTimeKind.Utc
+                            ? page.LastPostTime.Value
+                            : DateTime.SpecifyKind(page.LastPostTime.Value, DateTimeKind.Utc);
+                        var minutesSince = (DateTime.UtcNow - lastUtc).TotalMinutes;
+                        if (minutesSince < page.MinIntervalMinutes)
+                        {
+                            var remaining = Math.Ceiling(page.MinIntervalMinutes - minutesSince);
+                            results.Add(new AutoPostPageResult(page.PageId, page.PageName, "skipped", $"Spacing active ({remaining}m remaining)"));
+                            continue;
+                        }
+                    }
+
+                    var postedUrls = (await _context.FacebookPostLogs
+                        .AsNoTracking()
+                        .Where(l => l.PageId == page.PageId && l.Status == "Posted" && !string.IsNullOrEmpty(l.ArticleUrl))
+                        .Select(l => l.ArticleUrl)
+                        .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    // Pick newest matching unposted article from NewsArticles first
+                    NewsArticle? pickedArticle = null;
+                    string pickedCategory = "discover";
+                    string? pickedSlug = null;
+                    string? pickedHook = null;
+
+                    foreach (var art in newsCandidates)
+                    {
+                        var url = (art.Url ?? string.Empty).Trim();
+                        if (string.IsNullOrEmpty(url) || postedUrls.Contains(url)) continue;
+                        var cat = (art.Category?.Name ?? "discover").Trim().ToLowerInvariant();
+                        if (!MatchesPage(page, art, cat)) continue;
+                        if (!IsSafeForPublishing(art)) continue;
+
+                        pickedArticle = art;
+                        pickedCategory = cat;
+                        var matchEnriched = enrichedCandidates.FirstOrDefault(e => string.Equals(e.Url, url, StringComparison.OrdinalIgnoreCase));
+                        pickedSlug = matchEnriched?.Slug;
+                        pickedHook = matchEnriched?.SocialMediaHook;
+                        break;
+                    }
+
+                    // Fallback: EnrichedArticles (used heavily by the live WorldNewzs UI)
+                    if (pickedArticle == null)
+                    {
+                        foreach (var e in enrichedCandidates)
+                        {
+                            var url = (e.Url ?? string.Empty).Trim();
+                            if (string.IsNullOrEmpty(url) || postedUrls.Contains(url)) continue;
+                            var cat = string.IsNullOrWhiteSpace(e.Category) ? "discover" : e.Category.Trim().ToLowerInvariant();
+                            if (SlugHelper.IsDealOrShoppingContent(e.Headline, cat, e.Summary) &&
+                                !page.AssignedCategories.Contains("shopping", StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            var pseudo = new NewsArticle
+                            {
+                                Title = e.Headline,
+                                Description = !string.IsNullOrWhiteSpace(e.SocialMediaHook) ? e.SocialMediaHook : e.Summary,
+                                Url = url,
+                                PublishedAt = e.PublishedAt ?? e.EnrichedAt
+                            };
+                            if (!MatchesPage(page, pseudo, cat)) continue;
+                            if (!IsSafeForPublishing(pseudo)) continue;
+
+                            pickedArticle = pseudo;
+                            pickedCategory = cat;
+                            pickedSlug = e.Slug;
+                            pickedHook = e.SocialMediaHook;
+                            break;
+                        }
+                    }
+
+                    if (pickedArticle == null)
+                    {
+                        results.Add(new AutoPostPageResult(page.PageId, page.PageName, "skipped", "No fresh unposted matching articles found"));
+                        continue;
+                    }
+
+                    var shareLink = BuildArticleShareUrl(pickedArticle, pickedSlug, pickedCategory);
+                    var rawSummary = !string.IsNullOrWhiteSpace(pickedHook) ? pickedHook : pickedArticle.Description;
+                    var message = BuildProfessionalPostMessage(pickedArticle.Title, rawSummary, pickedCategory);
+
+                    var (success, fbPostId, errorDetails) = await PublishFeedLinkAsync(page.PageId, page.AccessToken, message, shareLink, graphVersion);
+
+                    _context.FacebookPostLogs.Add(new FacebookPostLog
+                    {
+                        PageId = page.PageId,
+                        PageName = page.PageName,
+                        Category = pickedCategory,
+                        ArticleTitle = pickedArticle.Title,
+                        ArticleUrl = pickedArticle.Url ?? string.Empty,
+                        SharedLink = shareLink,
+                        FacebookPostId = fbPostId,
+                        Status = success ? "Posted" : "Failed",
+                        ErrorMessage = success ? null : TruncateError(errorDetails),
+                        PostedAtUtc = DateTime.UtcNow
+                    });
+
+                    var dbPage = await _context.FacebookPageSettings.FindAsync(page.PageId);
+                    if (dbPage != null)
+                    {
+                        if (success)
+                        {
+                            dbPage.LastPostTime = DateTime.UtcNow;
+                            dbPage.LastError = null;
+                        }
+                        else
+                        {
+                            dbPage.LastError = TruncateError(errorDetails);
+                        }
+                    }
+
+                    await _context.SaveChangesAsync();
+
+                    if (success)
+                    {
+                        Console.WriteLine($"[FacebookAutoPost] Posted to '{page.PageName}' [{pickedCategory}]: {pickedArticle.Title}");
+                        results.Add(new AutoPostPageResult(page.PageId, page.PageName, "posted", $"Posted [{pickedCategory}]", pickedArticle.Title, shareLink));
+                    }
+                    else
+                    {
+                        Console.WriteLine($"[FacebookAutoPost] Failed '{page.PageName}': {errorDetails}");
+                        results.Add(new AutoPostPageResult(page.PageId, page.PageName, "failed", TruncateError(errorDetails) ?? "Graph API error", pickedArticle.Title, shareLink));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[FacebookAutoPost] Exception for '{page.PageName}': {ex.Message}");
+                    results.Add(new AutoPostPageResult(page.PageId, page.PageName, "failed", ex.Message));
+                }
+            }
+
+            return results;
+        }
     }
 }

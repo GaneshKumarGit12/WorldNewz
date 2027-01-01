@@ -300,6 +300,14 @@ namespace WorldNewzWebAPI.Extensions
                     .ForJob(lifecycleJobKey)
                     .WithIdentity("ArticleLifecycleJob-trigger")
                     .WithCronSchedule("0 30 3 * * ?"));
+
+                var fbAutoPostJobKey = new JobKey("FacebookAutoPostJob");
+                q.AddJob<FacebookAutoPostJob>(opts => opts.WithIdentity(fbAutoPostJobKey));
+                q.AddTrigger(opts => opts
+                    .ForJob(fbAutoPostJobKey)
+                    .WithIdentity("FacebookAutoPostJob-trigger")
+                    .StartAt(DateBuilder.FutureDate(2, IntervalUnit.Minute))
+                    .WithSimpleSchedule(x => x.WithIntervalInMinutes(10).RepeatForever()));
             });
 
             services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
