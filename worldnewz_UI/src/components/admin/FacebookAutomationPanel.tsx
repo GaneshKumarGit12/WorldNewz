@@ -468,23 +468,33 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
       {/* Top Row: Meta Status + Actions */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
           <FacebookIcon color="primary" />
           <Typography variant="h6">
             Facebook Page Automation &amp; Routing
           </Typography>
+          <Chip
+            size="small"
+            color="success"
+            variant="outlined"
+            label="Auto-posting hands-free (10m scheduler)"
+          />
         </Box>
         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-          <Button
-            id="fb-run-autopost-now-btn"
-            startIcon={runningAutoPost ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
-            variant="contained"
-            size="small"
-            onClick={handleRunAutoPostNow}
-            disabled={loading || runningAutoPost || savedSettings.filter((p) => p.isActive).length === 0}
-          >
-            {runningAutoPost ? "Checking..." : "Run Auto-Post Check Now"}
-          </Button>
+          <Tooltip title="Auto-posting already runs automatically in the background respecting each Page's Gap & Daily Cap. Click only for an immediate manual check.">
+            <span>
+              <Button
+                id="fb-run-autopost-now-btn"
+                startIcon={runningAutoPost ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+                variant="outlined"
+                size="small"
+                onClick={handleRunAutoPostNow}
+                disabled={loading || runningAutoPost || savedSettings.filter((p) => p.isActive).length === 0}
+              >
+                {runningAutoPost ? "Checking..." : "Manual Check"}
+              </Button>
+            </span>
+          </Tooltip>
           <Button
             id="fb-settings-refresh-btn"
             startIcon={<RefreshIcon />}

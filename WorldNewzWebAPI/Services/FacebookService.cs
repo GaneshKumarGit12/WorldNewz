@@ -74,13 +74,32 @@ namespace WorldNewzWebAPI.Services
             return (lastSpace > 0 ? slice.Substring(0, lastSpace) : slice).TrimEnd(',', ';', ':', '-') + "…";
         }
 
+        private static readonly Regex BrandUnsafeRegex = new(
+            @"\b(sex|sexual|sex lives|porn|pornography|pornhub|nsfw|nude|nudity|naked|erotic|explicit|xxx|onlyfans|escort|fetish|prostitut\w*|suicide|self-harm|beheading|gore|graphic violence|casino|gambling|betting|crypto scam|get rich quick)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex ClickbaitRegex = new(
+            @"\b(click here|won't believe|shocking truth|share before deleted|like if you agree|tag a friend|comment yes|doctors hate)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         public static bool IsSafeForPublishing(NewsArticle article)
         {
             var title = CleanPostText(article.Title);
             if (title.Length < 18) return false;
             if (title.Contains("[Removed]", StringComparison.OrdinalIgnoreCase)) return false;
-            if (Regex.IsMatch(title, @"\b(click here|won't believe|shocking truth|share before deleted|like if you agree)\b", RegexOptions.IgnoreCase))
+
+            // Block clickbait / engagement-bait phrases
+            if (ClickbaitRegex.IsMatch(title)) return false;
+
+            // Block Meta/AdSense brand-unsafe or NSFW terms in title or description
+            var combined = $"{title} {CleanPostText(article.Description)}";
+            if (BrandUnsafeRegex.IsMatch(combined)) return false;
+
+            // Block ALL-CAPS shouting headlines (spam indicator)
+            var letters = title.Where(char.IsLetter).ToList();
+            if (letters.Count > 25 && letters.Count(char.IsUpper) > letters.Count * 0.7)
                 return false;
+
             return true;
         }
 
