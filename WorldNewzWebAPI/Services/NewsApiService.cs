@@ -30,12 +30,15 @@ namespace WorldNewzWebAPI.Services
         private static readonly object _lock = new object();
         private static DateTime? _newsApiSuspendedUntil = null;
         private static DateTime? _worldNewsApiSuspendedUntil = null;
+        private static DateTime? _gNewsSuspendedUntil = null;
         private static bool _newsApiHasConfigError = false;
         private static bool _worldNewsApiHasConfigError = false;
+        private static bool _gNewsHasConfigError = false;
 
         // API Key configs
         private readonly string? _newsApiKey;
         private readonly string? _worldNewsApiKey;
+        private readonly string? _gNewsApiKey;
 
         public NewsApiService(HttpClient httpClient, IMemoryCache cache, WorldNewsDbContext db, ApiTelemetryService telemetry)
         {
@@ -45,6 +48,7 @@ namespace WorldNewzWebAPI.Services
             _telemetry = telemetry;
             _newsApiKey = Environment.GetEnvironmentVariable("NEWS_API_KEY");
             _worldNewsApiKey = Environment.GetEnvironmentVariable("WORLDNEWS_API_KEY");
+            _gNewsApiKey = Environment.GetEnvironmentVariable("GNEWS_API_KEY");
         }
 
         private static string RedactApiKey(string url)
@@ -363,6 +367,128 @@ namespace WorldNewzWebAPI.Services
             return new NewsApiFetchResult(false, "{\"status\":\"error\",\"message\":\"All news providers failed and database fallback was empty.\"}", 500);
         }
 
+        private async Task<NewsApiFetchResult> TryGNewsApiAsync(NewsQueryContext context)
+        {
+            if (string.IsNullOrWhiteSpace(_gNewsApiKey))
+            {
+                return new NewsApiFetchResult(false, "", null);
+            }
+
+            lock (_lock)
+            {
+                if (_gNewsHasConfigError || (_gNewsSuspendedUntil.HasValue && DateTime.UtcNow < _gNewsSuspendedUntil.Value))
+                {
+                    return new NewsApiFetchResult(false, "", null);
+                }
+            }
+
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                var lang = string.IsNullOrWhiteSpace(context.Language) ? "en" : context.Language.Trim().ToLowerInvariant();
+                var max = Math.Clamp(context.PageSize, 1, 10);
+                var country = string.IsNullOrWhiteSpace(context.Country) ? "us" : context.Country.Trim().ToLowerInvariant();
+
+                string url;
+                if (!string.IsNullOrWhiteSpace(context.Query))
+                {
+                    var cleanQ = context.Query.Trim();
+                    url = $"https://gnews.io/api/v4/search?q={Uri.EscapeDataString(cleanQ)}&lang={lang}&max={max}&apikey={Uri.EscapeDataString(_gNewsApiKey)}";
+                }
+                else
+                {
+                    var mappedCat = (context.Category ?? "general").Trim().ToLowerInvariant() switch
+                    {
+                        "general" or "discover" => "general",
+                        "business" or "money" => "business",
+                        "technology" => "technology",
+                        "entertainment" => "entertainment",
+                        "sports" => "sports",
+                        "science" or "science-health" => "science",
+                        "health" => "health",
+                        "local-news" => "nation",
+                        _ => "general"
+                    };
+                    url = $"https://gnews.io/api/v4/top-headlines?category={mappedCat}&lang={lang}&country={country}&max={max}&apikey={Uri.EscapeDataString(_gNewsApiKey)}";
+                }
+
+                var response = await _httpClient.GetAsync(url);
+                sw.Stop();
+                var status = (int)response.StatusCode;
+                var body = await response.Content.ReadAsStringAsync();
+                _telemetry.RecordProviderCall("GNews", response.IsSuccessStatusCode, status, sw.ElapsedMilliseconds);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    lock (_lock)
+                    {
+                        if (status == 429 || status == 402) _gNewsSuspendedUntil = DateTime.UtcNow.AddHours(1);
+                        else if (status == 401 || status == 403)
+                        {
+                            _gNewsSuspendedUntil = DateTime.UtcNow.AddHours(24);
+                            _gNewsHasConfigError = true;
+                        }
+                    }
+                    Console.WriteLine($"[NewsApiService] GNews fallback failed (Status: {status}).");
+                    return new NewsApiFetchResult(false, "", status);
+                }
+
+                using var doc = JsonDocument.Parse(body);
+                var articlesArr = new JsonArray();
+                if (doc.RootElement.TryGetProperty("articles", out var gArts) && gArts.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var a in gArts.EnumerateArray())
+                    {
+                        var title = a.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+                        var desc = a.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
+                        var artUrl = a.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "";
+                        var img = a.TryGetProperty("image", out var im) ? im.GetString() : null;
+                        var pub = a.TryGetProperty("publishedAt", out var p) ? p.GetString() : null;
+                        var srcName = a.TryGetProperty("source", out var s) && s.ValueKind == JsonValueKind.Object && s.TryGetProperty("name", out var sn)
+                            ? sn.GetString() ?? "GNews"
+                            : "GNews";
+
+                        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artUrl)) continue;
+                        articlesArr.Add(new JsonObject
+                        {
+                            ["title"] = title,
+                            ["description"] = desc,
+                            ["url"] = artUrl,
+                            ["urlToImage"] = img,
+                            ["publishedAt"] = pub,
+                            ["source"] = new JsonObject { ["name"] = srcName }
+                        });
+                    }
+                }
+
+                if (articlesArr.Count == 0)
+                {
+                    return new NewsApiFetchResult(false, "", status);
+                }
+
+                lock (_lock)
+                {
+                    _gNewsSuspendedUntil = null;
+                    _gNewsHasConfigError = false;
+                }
+
+                var resultObj = new JsonObject
+                {
+                    ["status"] = "ok",
+                    ["totalResults"] = articlesArr.Count,
+                    ["articles"] = articlesArr
+                };
+                return new NewsApiFetchResult(true, resultObj.ToJsonString(), status);
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                _telemetry.RecordProviderCall("GNews", false, null, sw.ElapsedMilliseconds);
+                Console.WriteLine($"[NewsApiService] GNews fallback exception: {ex.Message}");
+                return new NewsApiFetchResult(false, "", null);
+            }
+        }
+
         public async Task<NewsApiFetchResult> FetchNewsAsync(NewsQueryContext context)
         {
             var cacheKey = $"news_api_cache_{context.Query}_{context.Category}_{context.Country}_{context.Language}_{context.Page}_{context.PageSize}_{context.IsTopHeadlines}_{context.Source}";
@@ -414,6 +540,16 @@ namespace WorldNewzWebAPI.Services
                         SuspendProvider(fallbackProvider, fallbackResult.StatusCode);
                         result = fallbackResult;
                     }
+                }
+            }
+
+            if (!result.Success)
+            {
+                Console.WriteLine("[NewsApiService] NewsAPI/WorldNewsAPI unavailable. Trying GNews live fallback...");
+                var gnewsResult = await TryGNewsApiAsync(context);
+                if (gnewsResult.Success)
+                {
+                    result = gnewsResult;
                 }
             }
 
@@ -509,6 +645,14 @@ namespace WorldNewzWebAPI.Services
 
             if (combinedArticlesList.Count == 0)
             {
+                Console.WriteLine("[NewsApiService] Combined news list is empty from NewsAPI/WorldNewsAPI. Trying GNews live fallback...");
+                var gnewsResult = await TryGNewsApiAsync(context);
+                if (gnewsResult.Success)
+                {
+                    _cache.Set(cacheKey, gnewsResult, TimeSpan.FromMinutes(60));
+                    return gnewsResult;
+                }
+
                 var backupEnabled = string.Equals(Environment.GetEnvironmentVariable("ENABLE_SAURAVTECH_BACKUP"), "true", StringComparison.OrdinalIgnoreCase);
                 if (backupEnabled)
                 {

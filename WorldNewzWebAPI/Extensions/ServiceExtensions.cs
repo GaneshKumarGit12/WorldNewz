@@ -271,7 +271,7 @@ namespace WorldNewzWebAPI.Extensions
                 q.AddTrigger(opts => opts
                     .ForJob(newsJobKey)
                     .WithIdentity("NewsRefreshJob-trigger")
-                    .WithSimpleSchedule(x => x.WithIntervalInHours(1).RepeatForever()));
+                    .WithSimpleSchedule(x => x.WithIntervalInHours(6).RepeatForever()));
 
                 var keywordJobKey = new JobKey("DailyKeywordJob");
                 q.AddJob<DailyKeywordJob>(opts => opts.WithIdentity(keywordJobKey));
