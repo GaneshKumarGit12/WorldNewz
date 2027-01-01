@@ -212,8 +212,8 @@ namespace WorldNewzWebAPI.Controllers
 
             var graphVersion = _fbService.GetGraphApiVersion();
             var userToken = request.UserAccessToken.Trim();
-            var appId = (GetEnvOrConfig("FACEBOOK_APP_ID") ?? GetEnvOrConfig("META_APP_ID"))?.Trim();
-            var appSecret = (GetEnvOrConfig("FACEBOOK_APP_SECRET") ?? GetEnvOrConfig("META_APP_SECRET"))?.Trim();
+            var appId = (GetEnvOrConfig("FACEBOOK_APP_ID") ?? GetEnvOrConfig("META_APP_ID"))?.Trim().Trim('"', '\'');
+            var appSecret = (GetEnvOrConfig("FACEBOOK_APP_SECRET") ?? GetEnvOrConfig("META_APP_SECRET"))?.Trim().Trim('"', '\'');
 
             bool exchangedLongLived = false;
             DateTime? userTokenExpiresAtUtc = null;
@@ -251,7 +251,26 @@ namespace WorldNewzWebAPI.Controllers
                     }
                     else
                     {
-                        exchangeWarning = "Long-lived token exchange failed; verify FACEBOOK_APP_ID / FACEBOOK_APP_SECRET. Proceeding with the provided token.";
+                        string metaErr = $"HTTP {(int)exchangeRes.StatusCode}";
+                        try
+                        {
+                            using var errDoc = JsonDocument.Parse(exchangeBody);
+                            if (errDoc.RootElement.TryGetProperty("error", out var errObj))
+                            {
+                                var msg = errObj.TryGetProperty("message", out var m) ? m.GetString() : null;
+                                var code = errObj.TryGetProperty("code", out var c) ? c.ToString() : null;
+                                if (!string.IsNullOrWhiteSpace(msg))
+                                {
+                                    metaErr = !string.IsNullOrWhiteSpace(code) ? $"Code {code}: {msg}" : msg;
+                                }
+                            }
+                        }
+                        catch { }
+
+                        if (!string.IsNullOrEmpty(appSecret)) metaErr = metaErr.Replace(appSecret, "[redacted]");
+                        if (!string.IsNullOrEmpty(userToken)) metaErr = metaErr.Replace(userToken, "[redacted]");
+
+                        exchangeWarning = $"Long-lived token exchange failed ({metaErr}). Verify FACEBOOK_APP_ID / FACEBOOK_APP_SECRET on Render and confirm the token came from the same Meta App. Proceeding with the provided token.";
                     }
                 }
                 else
