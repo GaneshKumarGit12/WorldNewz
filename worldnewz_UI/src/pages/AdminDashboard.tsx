@@ -87,6 +87,7 @@ import {
 import { GscPerformancePanel } from "../components/admin/GscPerformancePanel";
 import { Ga4AudiencePanel } from "../components/admin/Ga4AudiencePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
+import { FacebookAutomationPanel } from "../components/admin/FacebookAutomationPanel";
 import {
   adminLogin,
   fetchAdminMe,
@@ -174,7 +175,12 @@ const AdminDashboard: React.FC = () => {
   const [resetBusy, setResetBusy] = useState(false);
 
   // Navigation & Filters
-  const [activeModule, setActiveModule] = useState<ModuleKey>("overview");
+  const initialModule = (searchParams.get("module") as ModuleKey) || "overview";
+  const validModules: ModuleKey[] = ["overview", "audience", "seo", "social", "pages", "providers", "quality", "technical", "management"];
+  const [activeModule, setActiveModule] = useState<ModuleKey>(
+    validModules.includes(initialModule) ? initialModule : "overview"
+  );
+  const [socialTab, setSocialTab] = useState<number>(() => (searchParams.get("tab") === "pages" ? 1 : 0));
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [days, setDays] = useState<number>(28);
   const [gscSearchType, setGscSearchType] = useState<string>("web");
@@ -1146,59 +1152,81 @@ const AdminDashboard: React.FC = () => {
                 )}
 
                 {/* 4. SOCIAL MEDIA */}
-                {activeModule === "social" && socialData && (
+                {activeModule === "social" && (
                   <>
-                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.2fr 1fr" }, gap: 2.5 }}>
-                      <Card><CardContent>
-                        <Typography variant="h6" sx={{ mb: 1.5 }}>Referrer Hosts (Live Telemetry)</Typography>
-                        <AdminBarChart data={socialData.referrers} xKey="source" yKey="requests" yLabel="Requests" colorIndex={0} />
-                      </CardContent></Card>
-                      <Card><CardContent>
-                        <Typography variant="h6" sx={{ mb: 1.5 }}>Traffic Sources Distribution</Typography>
-                        <AdminPieChart data={socialData.referrers.map((r: any) => ({ name: r.source, value: r.requests }))} />
-                      </CardContent></Card>
-                    </Box>
-                    <Card><CardContent>
-                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexWrap: "wrap", gap: 1 }}>
-                        <Box>
-                          <Typography variant="h6">Connected Facebook Pages</Typography>
-                          {socialData.facebookSummary && (
-                            <Typography variant="caption" color="text.secondary">
-                              {socialData.facebookSummary.activePages}/{socialData.facebookSummary.totalPages} active · {socialData.facebookSummary.postedToday} posted today · {socialData.facebookSummary.failedToday} failed today
-                            </Typography>
-                          )}
+                    <Tabs
+                      value={socialTab}
+                      onChange={(_, v) => setSocialTab(v)}
+                      sx={{ borderBottom: "1px solid", borderColor: "divider" }}
+                    >
+                      <Tab id="admin-social-tab-overview" label="Overview & Referrers" />
+                      <Tab id="admin-social-tab-pages" label="Manage Facebook Pages" />
+                    </Tabs>
+
+                    {socialTab === 0 && socialData && (
+                      <>
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.2fr 1fr" }, gap: 2.5 }}>
+                          <Card><CardContent>
+                            <Typography variant="h6" sx={{ mb: 1.5 }}>Referrer Hosts (Live Telemetry)</Typography>
+                            <AdminBarChart data={socialData.referrers} xKey="source" yKey="requests" yLabel="Requests" colorIndex={0} />
+                          </CardContent></Card>
+                          <Card><CardContent>
+                            <Typography variant="h6" sx={{ mb: 1.5 }}>Traffic Sources Distribution</Typography>
+                            <AdminPieChart data={socialData.referrers.map((r: any) => ({ name: r.source, value: r.requests }))} />
+                          </CardContent></Card>
                         </Box>
-                        <Button id="admin-social-manage-pages-btn" size="small" component={RouterLink} to="/facebook-settings" variant="outlined">Manage Pages</Button>
-                      </Box>
-                      {socialData.facebookPages.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary">No Facebook pages configured yet.</Typography>
-                      ) : (
-                        <TableContainer><Table size="small">
-                          <TableHead><TableRow><TableCell>Page Name</TableCell><TableCell>Categories</TableCell><TableCell>Today / Cap</TableCell><TableCell>Token</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
-                          <TableBody>
-                            {socialData.facebookPages.map((p: any) => (
-                              <TableRow key={p.pageId}>
-                                <TableCell sx={{ fontWeight: 600 }}>
-                                  {p.pageName}
-                                  {p.lastError && (
-                                    <Typography variant="caption" color="error" display="block">
-                                      {p.lastError}
-                                    </Typography>
-                                  )}
-                                </TableCell>
-                                <TableCell>{p.assignedCategories === "*" ? "All" : p.assignedCategories}</TableCell>
-                                <TableCell>{p.postsToday ?? 0}/{p.maxPostsPerDay === 0 ? "∞" : (p.maxPostsPerDay ?? 10)}</TableCell>
-                                <TableCell>
-                                  <Chip size="small" variant="outlined" color={p.isLongLivedToken ? "success" : "warning"} label={p.isLongLivedToken ? "Long-lived" : "Verify"} />
-                                </TableCell>
-                                <TableCell><Chip size="small" color={p.isActive ? "success" : "default"} label={p.isActive ? "Active" : "Paused"} /></TableCell>
-                                <TableCell>{formatDateTime(p.lastPostTime)}</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table></TableContainer>
-                      )}
-                    </CardContent></Card>
+                        <Card><CardContent>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+                            <Box>
+                              <Typography variant="h6">Connected Facebook Pages</Typography>
+                              {socialData.facebookSummary && (
+                                <Typography variant="caption" color="text.secondary">
+                                  {socialData.facebookSummary.activePages}/{socialData.facebookSummary.totalPages} active · {socialData.facebookSummary.postedToday} posted today · {socialData.facebookSummary.failedToday} failed today
+                                </Typography>
+                              )}
+                            </Box>
+                            <Button id="admin-social-manage-pages-btn" size="small" onClick={() => setSocialTab(1)} variant="contained">
+                              Manage Pages
+                            </Button>
+                          </Box>
+                          {socialData.facebookPages.length === 0 ? (
+                            <Typography variant="body2" color="text.secondary">No Facebook pages configured yet.</Typography>
+                          ) : (
+                            <TableContainer><Table size="small">
+                              <TableHead><TableRow><TableCell>Page Name</TableCell><TableCell>Categories</TableCell><TableCell>Today / Cap</TableCell><TableCell>Token</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
+                              <TableBody>
+                                {socialData.facebookPages.map((p: any) => (
+                                  <TableRow key={p.pageId}>
+                                    <TableCell sx={{ fontWeight: 600 }}>
+                                      {p.pageName}
+                                      {p.lastError && (
+                                        <Typography variant="caption" color="error" display="block">
+                                          {p.lastError}
+                                        </Typography>
+                                      )}
+                                    </TableCell>
+                                    <TableCell>{p.assignedCategories === "*" ? "All" : p.assignedCategories}</TableCell>
+                                    <TableCell>{p.postsToday ?? 0}/{p.maxPostsPerDay === 0 ? "∞" : (p.maxPostsPerDay ?? 10)}</TableCell>
+                                    <TableCell>
+                                      <Chip size="small" variant="outlined" color={p.isLongLivedToken ? "success" : "warning"} label={p.isLongLivedToken ? "Long-lived" : "Verify"} />
+                                    </TableCell>
+                                    <TableCell><Chip size="small" color={p.isActive ? "success" : "default"} label={p.isActive ? "Active" : "Paused"} /></TableCell>
+                                    <TableCell>{formatDateTime(p.lastPostTime)}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table></TableContainer>
+                          )}
+                        </CardContent></Card>
+                      </>
+                    )}
+
+                    {socialTab === 1 && (
+                      <FacebookAutomationPanel
+                        onUnauthorized={handleUnauthorized}
+                        onSettingsChanged={() => adminToken && loadActiveModule(adminToken)}
+                      />
+                    )}
                   </>
                 )}
 
