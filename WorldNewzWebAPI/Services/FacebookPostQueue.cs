@@ -1,33 +1,38 @@
+using System.Threading;
 using System.Threading.Channels;
+using System.Threading.Tasks;
 using WorldNewzWebAPI.Models;
 
 namespace WorldNewzWebAPI.Services
 {
+    public record FacebookPostJob(NewsArticle Article, string Category);
+
     public interface IFacebookPostQueue
     {
-        ValueTask EnqueuePostAsync(NewsArticle article);
-        ValueTask<NewsArticle> DequeuePostAsync(CancellationToken cancellationToken);
+        ValueTask EnqueuePostAsync(NewsArticle article, string category = "discover");
+        ValueTask<FacebookPostJob> DequeuePostAsync(CancellationToken cancellationToken);
     }
 
     public class FacebookPostQueue : IFacebookPostQueue
     {
-        private readonly Channel<NewsArticle> _queue;
+        private readonly Channel<FacebookPostJob> _queue;
 
         public FacebookPostQueue()
         {
-            var options = new BoundedChannelOptions(100)
+            var options = new BoundedChannelOptions(500)
             {
-                FullMode = BoundedChannelFullMode.Wait
+                FullMode = BoundedChannelFullMode.DropOldest
             };
-            _queue = Channel.CreateBounded<NewsArticle>(options);
+            _queue = Channel.CreateBounded<FacebookPostJob>(options);
         }
 
-        public async ValueTask EnqueuePostAsync(NewsArticle article)
+        public async ValueTask EnqueuePostAsync(NewsArticle article, string category = "discover")
         {
-            await _queue.Writer.WriteAsync(article);
+            var normalized = string.IsNullOrWhiteSpace(category) ? "discover" : category.Trim().ToLowerInvariant();
+            await _queue.Writer.WriteAsync(new FacebookPostJob(article, normalized));
         }
 
-        public async ValueTask<NewsArticle> DequeuePostAsync(CancellationToken cancellationToken)
+        public async ValueTask<FacebookPostJob> DequeuePostAsync(CancellationToken cancellationToken)
         {
             return await _queue.Reader.ReadAsync(cancellationToken);
         }

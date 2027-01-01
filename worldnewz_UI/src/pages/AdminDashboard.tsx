@@ -1159,20 +1159,38 @@ const AdminDashboard: React.FC = () => {
                       </CardContent></Card>
                     </Box>
                     <Card><CardContent>
-                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-                        <Typography variant="h6">Connected Facebook Pages</Typography>
-                        <Button size="small" component={RouterLink} to="/facebook-settings" variant="outlined">Manage Pages</Button>
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+                        <Box>
+                          <Typography variant="h6">Connected Facebook Pages</Typography>
+                          {socialData.facebookSummary && (
+                            <Typography variant="caption" color="text.secondary">
+                              {socialData.facebookSummary.activePages}/{socialData.facebookSummary.totalPages} active · {socialData.facebookSummary.postedToday} posted today · {socialData.facebookSummary.failedToday} failed today
+                            </Typography>
+                          )}
+                        </Box>
+                        <Button id="admin-social-manage-pages-btn" size="small" component={RouterLink} to="/facebook-settings" variant="outlined">Manage Pages</Button>
                       </Box>
                       {socialData.facebookPages.length === 0 ? (
                         <Typography variant="body2" color="text.secondary">No Facebook pages configured yet.</Typography>
                       ) : (
                         <TableContainer><Table size="small">
-                          <TableHead><TableRow><TableCell>Page Name</TableCell><TableCell>Page ID</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
+                          <TableHead><TableRow><TableCell>Page Name</TableCell><TableCell>Categories</TableCell><TableCell>Today / Cap</TableCell><TableCell>Token</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
                           <TableBody>
                             {socialData.facebookPages.map((p: any) => (
                               <TableRow key={p.pageId}>
-                                <TableCell sx={{ fontWeight: 600 }}>{p.pageName}</TableCell>
-                                <TableCell>{p.pageId}</TableCell>
+                                <TableCell sx={{ fontWeight: 600 }}>
+                                  {p.pageName}
+                                  {p.lastError && (
+                                    <Typography variant="caption" color="error" display="block">
+                                      {p.lastError}
+                                    </Typography>
+                                  )}
+                                </TableCell>
+                                <TableCell>{p.assignedCategories === "*" ? "All" : p.assignedCategories}</TableCell>
+                                <TableCell>{p.postsToday ?? 0}/{p.maxPostsPerDay === 0 ? "∞" : (p.maxPostsPerDay ?? 10)}</TableCell>
+                                <TableCell>
+                                  <Chip size="small" variant="outlined" color={p.isLongLivedToken ? "success" : "warning"} label={p.isLongLivedToken ? "Long-lived" : "Verify"} />
+                                </TableCell>
                                 <TableCell><Chip size="small" color={p.isActive ? "success" : "default"} label={p.isActive ? "Active" : "Paused"} /></TableCell>
                                 <TableCell>{formatDateTime(p.lastPostTime)}</TableCell>
                               </TableRow>

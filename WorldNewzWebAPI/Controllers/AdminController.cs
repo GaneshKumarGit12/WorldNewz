@@ -485,6 +485,9 @@ namespace WorldNewzWebAPI.Controllers
                     new { key = "GA4_PROPERTY_ID", label = "GA4 Property ID", group = "Analytics", configured = Has("GA4_PROPERTY_ID") },
                     new { key = "GSC_SITE_URL", label = "Search Console Site URL", group = "Analytics", configured = Has("GSC_SITE_URL") },
                     new { key = "GOOGLE_SERVICE_ACCOUNT_JSON", label = "Google Service Account JSON", group = "Analytics", configured = Has("GOOGLE_SERVICE_ACCOUNT_JSON") },
+                    new { key = "FACEBOOK_APP_ID", label = "Meta App ID (Long-lived tokens)", group = "Social Media", configured = Has("FACEBOOK_APP_ID") || Has("META_APP_ID") },
+                    new { key = "FACEBOOK_APP_SECRET", label = "Meta App Secret", group = "Social Media", configured = Has("FACEBOOK_APP_SECRET") || Has("META_APP_SECRET") },
+                    new { key = "FACEBOOK_GRAPH_API_VERSION", label = "Graph API Version Override", group = "Social Media", configured = Has("FACEBOOK_GRAPH_API_VERSION") || Has("META_GRAPH_API_VERSION") },
                 },
                 activeEmailTransport = _emailService.GetActiveTransport(),
                 emailDeliveryConfigured = _emailService.IsConfigured()

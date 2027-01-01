@@ -26,23 +26,19 @@ namespace WorldNewzWebAPI.Jobs
             {
                 try
                 {
-                    // Wait for an item to be available in the queue
-                    var article = await _queue.DequeuePostAsync(stoppingToken);
+                    var job = await _queue.DequeuePostAsync(stoppingToken);
 
-                    // Create scope to resolve FacebookService
                     using var scope = _serviceProvider.CreateScope();
                     var fbService = scope.ServiceProvider.GetRequiredService<FacebookService>();
-                    
-                    Console.WriteLine($"[FacebookWorkerService] Processing post: {article.Title}");
-                    await fbService.PostSingleArticleAsync(article);
 
-                    // No arbitrary 60-second delay. We process the next item immediately.
-                    // If you want a small buffer (like 2 seconds) to avoid immediate sequential API hits, uncomment the below.
-                    // await Task.Delay(2000, stoppingToken);
+                    Console.WriteLine($"[FacebookWorkerService] Processing post [{job.Category}]: {job.Article.Title}");
+                    await fbService.PostSingleArticleAsync(job.Article, job.Category);
+
+                    // Pace outbound Graph API requests to reduce rate-limit/spam risk
+                    await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
-                    // Prevent throwing if stoppingToken is canceled during delay or read
                     break;
                 }
                 catch (Exception ex)

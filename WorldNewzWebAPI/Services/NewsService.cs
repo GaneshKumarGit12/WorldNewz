@@ -110,11 +110,11 @@ namespace WorldNewzWebAPI.Services
 
                     if (newArticlesToPost.Any())
                     {
-                        var articlesToPost = newArticlesToPost.Take(5).ToList();
-                        Console.WriteLine($"[NewsService] Found {newArticlesToPost.Count} new articles for '{category}'. Enqueuing {articlesToPost.Count} for Facebook.");
+                        var articlesToPost = newArticlesToPost.Take(3).ToList();
+                        Console.WriteLine($"[NewsService] Found {newArticlesToPost.Count} new articles for '{normalizedCategory}'. Enqueuing {articlesToPost.Count} for Facebook.");
                         foreach (var article in articlesToPost)
                         {
-                            await _facebookQueue.EnqueuePostAsync(article);
+                            await _facebookQueue.EnqueuePostAsync(article, normalizedCategory);
                         }
                     }
                 }

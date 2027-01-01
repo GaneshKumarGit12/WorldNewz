@@ -397,6 +397,51 @@ namespace WorldNewzWebAPI.Extensions
                         ", "PlayGamesSavedGames", logger);
 
                         SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""FacebookPageSettings"" (
+                                ""PageId"" TEXT PRIMARY KEY,
+                                ""PageName"" TEXT NOT NULL,
+                                ""AccessToken"" TEXT NOT NULL,
+                                ""IsActive"" BOOLEAN NOT NULL DEFAULT TRUE,
+                                ""LastPostTime"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""AssignedCategories"" TEXT NOT NULL DEFAULT '*',
+                                ""KeywordFilters"" TEXT NOT NULL DEFAULT '',
+                                ""MaxPostsPerDay"" INTEGER NOT NULL DEFAULT 10,
+                                ""MinIntervalMinutes"" INTEGER NOT NULL DEFAULT 30,
+                                ""IsLongLivedToken"" BOOLEAN NOT NULL DEFAULT FALSE,
+                                ""TokenExpiresAtUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""LastError"" TEXT NULL
+                            );
+                        ", "FacebookPageSettings", logger);
+
+                        SafeExecuteSql(db, @"
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""AssignedCategories"" TEXT NOT NULL DEFAULT '*';
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""KeywordFilters"" TEXT NOT NULL DEFAULT '';
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""MaxPostsPerDay"" INTEGER NOT NULL DEFAULT 10;
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""MinIntervalMinutes"" INTEGER NOT NULL DEFAULT 30;
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""IsLongLivedToken"" BOOLEAN NOT NULL DEFAULT FALSE;
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""TokenExpiresAtUtc"" TIMESTAMP WITH TIME ZONE NULL;
+                            ALTER TABLE ""FacebookPageSettings"" ADD COLUMN IF NOT EXISTS ""LastError"" TEXT NULL;
+                        ", "FacebookPageSettingsColumns", logger);
+
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""FacebookPostLogs"" (
+                                ""Id"" SERIAL PRIMARY KEY,
+                                ""PageId"" TEXT NOT NULL,
+                                ""PageName"" TEXT NOT NULL,
+                                ""Category"" TEXT NOT NULL,
+                                ""ArticleTitle"" TEXT NOT NULL,
+                                ""ArticleUrl"" TEXT NOT NULL,
+                                ""SharedLink"" TEXT NOT NULL,
+                                ""FacebookPostId"" TEXT NULL,
+                                ""Status"" TEXT NOT NULL,
+                                ""ErrorMessage"" TEXT NULL,
+                                ""PostedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL
+                            );
+                            CREATE INDEX IF NOT EXISTS ""IX_FacebookPostLogs_PageId_PostedAtUtc"" ON ""FacebookPostLogs"" (""PageId"", ""PostedAtUtc"");
+                            CREATE INDEX IF NOT EXISTS ""IX_FacebookPostLogs_PageId_ArticleUrl"" ON ""FacebookPostLogs"" (""PageId"", ""ArticleUrl"");
+                        ", "FacebookPostLogs", logger);
+
+                        SafeExecuteSql(db, @"
                             DELETE FROM ""AmazonProducts"" 
                             WHERE ""Asin"" = 'B0GR1YWWQ6' OR ""Title"" ILIKE '%D-Force Vitamin D3 60000 IU%';
                         ", "PurgeExpiredAmazonProducts", logger);
@@ -433,8 +478,48 @@ namespace WorldNewzWebAPI.Extensions
                                 PageName TEXT NOT NULL,
                                 AccessToken TEXT NOT NULL,
                                 IsActive INTEGER NOT NULL,
-                                LastPostTime TEXT
+                                LastPostTime TEXT,
+                                AssignedCategories TEXT NOT NULL DEFAULT '*',
+                                KeywordFilters TEXT NOT NULL DEFAULT '',
+                                MaxPostsPerDay INTEGER NOT NULL DEFAULT 10,
+                                MinIntervalMinutes INTEGER NOT NULL DEFAULT 30,
+                                IsLongLivedToken INTEGER NOT NULL DEFAULT 0,
+                                TokenExpiresAtUtc TEXT NULL,
+                                LastError TEXT NULL
                             );
+                        ");
+
+                        var fbSqliteCols = new[]
+                        {
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN AssignedCategories TEXT NOT NULL DEFAULT '*';",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN KeywordFilters TEXT NOT NULL DEFAULT '';",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN MaxPostsPerDay INTEGER NOT NULL DEFAULT 10;",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN MinIntervalMinutes INTEGER NOT NULL DEFAULT 30;",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN IsLongLivedToken INTEGER NOT NULL DEFAULT 0;",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN TokenExpiresAtUtc TEXT NULL;",
+                            "ALTER TABLE FacebookPageSettings ADD COLUMN LastError TEXT NULL;"
+                        };
+                        foreach (var sql in fbSqliteCols)
+                        {
+                            try { db.Database.ExecuteSqlRaw(sql); } catch { /* column already exists */ }
+                        }
+
+                        db.Database.ExecuteSqlRaw(@"
+                            CREATE TABLE IF NOT EXISTS FacebookPostLogs (
+                                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                PageId TEXT NOT NULL,
+                                PageName TEXT NOT NULL,
+                                Category TEXT NOT NULL,
+                                ArticleTitle TEXT NOT NULL,
+                                ArticleUrl TEXT NOT NULL,
+                                SharedLink TEXT NOT NULL,
+                                FacebookPostId TEXT NULL,
+                                Status TEXT NOT NULL,
+                                ErrorMessage TEXT NULL,
+                                PostedAtUtc TEXT NOT NULL
+                            );
+                            CREATE INDEX IF NOT EXISTS IX_FacebookPostLogs_PageId_PostedAtUtc ON FacebookPostLogs (PageId, PostedAtUtc);
+                            CREATE INDEX IF NOT EXISTS IX_FacebookPostLogs_PageId_ArticleUrl ON FacebookPostLogs (PageId, ArticleUrl);
                         ");
 
                         db.Database.ExecuteSqlRaw(@"
@@ -776,7 +861,7 @@ namespace WorldNewzWebAPI.Extensions
                 }
 
                 // Seed Default Categories
-                var requiredCategories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Services", "Gaming", "Cartoons", "Politics", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Entertainment", "Food", "Travel" };
+                var requiredCategories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Services", "Gaming", "Cartoons", "Politics", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Entertainment", "Food", "Travel", "Local-News", "Opinion", "Trending" };
                 foreach (var catName in requiredCategories)
                 {
                     if (!db.Categories.Any(c => c.Name.ToLower() == catName.ToLower()))

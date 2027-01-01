@@ -395,7 +395,7 @@ namespace WorldNewzWebAPI.Controllers
         {
             try
             {
-                var categories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Politics", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Entertainment", "Food", "Travel", "Gaming", "Cartoons", "Services" };
+                var categories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Politics", "Local-News", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Opinion", "Trending", "Entertainment", "Food", "Travel", "Gaming", "Cartoons", "Services" };
                 foreach (var category in categories)
                 {
                     await newsService.FetchAndCacheNews(category.ToLower());

@@ -31,6 +31,12 @@ services:
         value: "5"
       - key: AMAZON_SCOPE
         value: "creatorsapi::default"
+      - key: FACEBOOK_APP_ID
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false
+      - key: FACEBOOK_GRAPH_API_VERSION
+        value: "v27.0"
     healthCheckPath: "/health"
 
 databases:

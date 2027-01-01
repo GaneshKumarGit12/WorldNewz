@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +20,10 @@ namespace WorldNewzWebAPI.Services
         private readonly WorldNewsDbContext _context;
         private readonly IConfiguration _config;
 
+        private static readonly Regex AiKeywordRegex = new(
+            @"\b(ai|a\.i\.|artificial intelligence|openai|chatgpt|gpt-\d+|gemini|claude|anthropic|llm|large language model|machine learning|deepmind|nvidia|copilot|mistral|llama|generative ai)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         public FacebookService(HttpClient httpClient, WorldNewsDbContext context, IConfiguration config)
         {
             _httpClient = httpClient;
@@ -25,8 +31,114 @@ namespace WorldNewzWebAPI.Services
             _config = config;
         }
 
-        public async Task PostSingleArticleAsync(NewsArticle article)
+        public string GetGraphApiVersion()
         {
+            var version = _config["FACEBOOK_GRAPH_API_VERSION"]
+                          ?? Environment.GetEnvironmentVariable("FACEBOOK_GRAPH_API_VERSION")
+                          ?? _config["META_GRAPH_API_VERSION"]
+                          ?? Environment.GetEnvironmentVariable("META_GRAPH_API_VERSION")
+                          ?? "v20.0";
+            version = version.Trim();
+            return Regex.IsMatch(version, @"^v\d+\.\d+$") ? version : "v20.0";
+        }
+
+        public static string BuildArticleShareUrl(NewsArticle article, string? enrichedSlug, string category)
+        {
+            var slug = !string.IsNullOrWhiteSpace(enrichedSlug)
+                ? enrichedSlug.Trim()
+                : SlugHelper.GenerateSlug(article.Title);
+            var campaign = string.IsNullOrWhiteSpace(category) ? "discover" : category.Trim().ToLowerInvariant();
+            return $"https://worldnewzs.in/article/{Uri.EscapeDataString(slug)}?utm_source=facebook&utm_medium=social&utm_campaign={Uri.EscapeDataString(campaign)}";
+        }
+
+        public static string BuildCategoryHashtag(string category)
+        {
+            var normalized = (category ?? "discover").Trim().ToLowerInvariant();
+            return normalized switch
+            {
+                "discover" => "#TopStories #BreakingNews",
+                "local-news" => "#IndiaNews #LocalNews",
+                "science-health" => "#Science #Health",
+                "technology" => "#Technology #TechNews",
+                "ai" => "#AI #ArtificialIntelligence #TechNews",
+                "business" => "#Business #Markets",
+                "money" => "#Finance #Money #Markets",
+                "politics" => "#Politics #WorldNews",
+                "sports" => "#Sports #Cricket",
+                "entertainment" => "#Entertainment #Movies",
+                "education" => "#Education #Careers",
+                "lifestyle" => "#Lifestyle #Culture",
+                "food" => "#Food #Dining",
+                "travel" => "#Travel #Tourism",
+                "shopping" => "#Deals #Shopping",
+                "weather" => "#Weather #WeatherAlert",
+                "opinion" => "#Opinion #Editorial",
+                "trending" => "#Trending #ViralNews",
+                "gaming" => "#Gaming #Esports",
+                "cartoons" => "#Animation #Comics",
+                "services" => "#Tech #Cloud #Software",
+                _ => "#News"
+            };
+        }
+
+        public static bool MatchesPage(FacebookPageSetting page, NewsArticle article, string category)
+        {
+            var normalizedCategory = (category ?? "discover").Trim().ToLowerInvariant();
+            var assignedRaw = (page.AssignedCategories ?? "*").Trim();
+            var assigned = assignedRaw
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(c => c.ToLowerInvariant())
+                .ToHashSet();
+
+            if (assigned.Count == 0)
+            {
+                assigned.Add("*");
+            }
+
+            var textToCheck = $"{article.Title} {article.Description}";
+            bool matchesCategory = assigned.Contains("*") || assigned.Contains("all") || assigned.Contains(normalizedCategory);
+
+            // Allow dedicated "ai" category routing from technology/discover articles
+            if (!matchesCategory && assigned.Contains("ai") &&
+                (normalizedCategory == "technology" || normalizedCategory == "discover" || normalizedCategory == "trending"))
+            {
+                if (AiKeywordRegex.IsMatch(textToCheck))
+                {
+                    matchesCategory = true;
+                }
+            }
+
+            if (!matchesCategory)
+            {
+                return false;
+            }
+
+            // Optional extra keyword filters
+            if (!string.IsNullOrWhiteSpace(page.KeywordFilters))
+            {
+                var keywords = page.KeywordFilters
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(k => k.Length >= 2)
+                    .ToList();
+
+                if (keywords.Count > 0)
+                {
+                    bool keywordHit = keywords.Any(k => textToCheck.Contains(k, StringComparison.OrdinalIgnoreCase));
+                    if (!keywordHit)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        public async Task PostSingleArticleAsync(NewsArticle article, string category = "discover")
+        {
+            var normalizedCategory = string.IsNullOrWhiteSpace(category) ? "discover" : category.Trim().ToLowerInvariant();
+            var articleUrl = (article.Url ?? string.Empty).Trim();
+
             List<FacebookPageSetting> activePages;
             try
             {
@@ -38,23 +150,23 @@ namespace WorldNewzWebAPI.Services
                 activePages = new List<FacebookPageSetting>();
             }
 
-            // Fallback to .env settings if database is empty
-            if (activePages.Count == 0)
-            {
-                var envPageId = _config["FACEBOOK_PAGE_ID"];
-                var envToken = _config["FACEBOOK_ACCESS_TOKEN"];
+            var envPageId = _config["FACEBOOK_PAGE_ID"] ?? Environment.GetEnvironmentVariable("FACEBOOK_PAGE_ID");
+            var envToken = _config["FACEBOOK_ACCESS_TOKEN"] ?? Environment.GetEnvironmentVariable("FACEBOOK_ACCESS_TOKEN");
 
-                if (!string.IsNullOrEmpty(envPageId) && !string.IsNullOrEmpty(envToken))
+            // Fallback to .env settings if database is empty
+            if (activePages.Count == 0 && !string.IsNullOrEmpty(envPageId) && !string.IsNullOrEmpty(envToken))
+            {
+                Console.WriteLine("[FacebookService] No active pages in database. Using fallback from config.");
+                activePages.Add(new FacebookPageSetting
                 {
-                    Console.WriteLine("[FacebookService] No active pages in database. Using fallback from config.");
-                    activePages.Add(new FacebookPageSetting
-                    {
-                        PageId = envPageId,
-                        PageName = "Fallback Page",
-                        AccessToken = envToken,
-                        IsActive = true
-                    });
-                }
+                    PageId = envPageId,
+                    PageName = "Fallback Page",
+                    AccessToken = envToken,
+                    IsActive = true,
+                    AssignedCategories = "*",
+                    MaxPostsPerDay = 10,
+                    MinIntervalMinutes = 30
+                });
             }
 
             if (activePages.Count == 0)
@@ -63,42 +175,124 @@ namespace WorldNewzWebAPI.Services
                 return;
             }
 
+            // Look up enriched metadata (slug + social hook) if available
+            EnrichedArticle? enriched = null;
+            if (!string.IsNullOrEmpty(articleUrl))
+            {
+                try
+                {
+                    enriched = await _context.EnrichedArticles
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(e => e.Url == articleUrl);
+                }
+                catch { /* proceed with raw article fields */ }
+            }
+
+            var shareLink = BuildArticleShareUrl(article, enriched?.Slug, normalizedCategory);
+            var hook = !string.IsNullOrWhiteSpace(enriched?.SocialMediaHook)
+                ? enriched!.SocialMediaHook.Trim()
+                : (article.Description ?? string.Empty).Trim();
+
+            var hashtags = BuildCategoryHashtag(normalizedCategory);
+            var message = string.IsNullOrWhiteSpace(hook)
+                ? $"{article.Title}\n\n#WorldNewzs {hashtags}"
+                : $"{article.Title}\n\n{hook}\n\n#WorldNewzs {hashtags}";
+
+            var utcToday = DateTime.UtcNow.Date;
+            var graphVersion = GetGraphApiVersion();
+
             foreach (var page in activePages)
             {
                 try
                 {
-                    var message = $"{article.Title}\n\n{article.Description ?? ""}";
-                    var linkUrl = "https://worldnewzs.in";
-
-                    var postData = new
+                    if (!MatchesPage(page, article, normalizedCategory))
                     {
-                        message = message,
-                        link = linkUrl,
-                        access_token = page.AccessToken
-                    };
+                        continue;
+                    }
 
-                    var content = new StringContent(JsonSerializer.Serialize(postData), Encoding.UTF8, "application/json");
-                    var response = await _httpClient.PostAsync($"https://graph.facebook.com/v20.0/{page.PageId}/feed", content);
-
-                    if (response.IsSuccessStatusCode)
+                    // Deduplication check
+                    if (!string.IsNullOrEmpty(articleUrl))
                     {
-                        Console.WriteLine($"[FacebookService] Successfully posted to page '{page.PageName}' ({page.PageId}): {article.Title}");
-                        
-                        // Update LastPostTime in DB for non-fallback pages
-                        if (page.PageId != _config["FACEBOOK_PAGE_ID"])
+                        bool alreadyPosted = await _context.FacebookPostLogs
+                            .AsNoTracking()
+                            .AnyAsync(l => l.PageId == page.PageId && l.ArticleUrl == articleUrl && l.Status == "Posted");
+                        if (alreadyPosted)
                         {
-                            var dbPageSetting = await _context.FacebookPageSettings.FindAsync(page.PageId);
-                            if (dbPageSetting != null)
+                            Console.WriteLine($"[FacebookService] Skipping duplicate post for '{page.PageName}': {article.Title}");
+                            continue;
+                        }
+                    }
+
+                    // Daily cap check
+                    if (page.MaxPostsPerDay > 0)
+                    {
+                        int postedToday = await _context.FacebookPostLogs
+                            .AsNoTracking()
+                            .CountAsync(l => l.PageId == page.PageId && l.Status == "Posted" && l.PostedAtUtc >= utcToday);
+                        if (postedToday >= page.MaxPostsPerDay)
+                        {
+                            Console.WriteLine($"[FacebookService] Daily cap reached ({postedToday}/{page.MaxPostsPerDay}) for '{page.PageName}'. Skipping.");
+                            continue;
+                        }
+                    }
+
+                    // Minimum interval spacing check
+                    if (page.MinIntervalMinutes > 0 && page.LastPostTime.HasValue)
+                    {
+                        var lastUtc = page.LastPostTime.Value.Kind == DateTimeKind.Utc
+                            ? page.LastPostTime.Value
+                            : DateTime.SpecifyKind(page.LastPostTime.Value, DateTimeKind.Utc);
+                        var minutesSince = (DateTime.UtcNow - lastUtc).TotalMinutes;
+                        if (minutesSince < page.MinIntervalMinutes)
+                        {
+                            Console.WriteLine($"[FacebookService] Spacing active ({minutesSince:F1}/{page.MinIntervalMinutes}m) for '{page.PageName}'. Skipping.");
+                            continue;
+                        }
+                    }
+
+                    var (success, fbPostId, errorDetails) = await PublishFeedLinkAsync(page.PageId, page.AccessToken, message, shareLink, graphVersion);
+                    var isFallbackPage = !string.IsNullOrEmpty(envPageId) && page.PageId == envPageId;
+
+                    _context.FacebookPostLogs.Add(new FacebookPostLog
+                    {
+                        PageId = page.PageId,
+                        PageName = page.PageName,
+                        Category = normalizedCategory,
+                        ArticleTitle = article.Title,
+                        ArticleUrl = articleUrl,
+                        SharedLink = shareLink,
+                        FacebookPostId = fbPostId,
+                        Status = success ? "Posted" : "Failed",
+                        ErrorMessage = success ? null : TruncateError(errorDetails),
+                        PostedAtUtc = DateTime.UtcNow
+                    });
+
+                    if (!isFallbackPage)
+                    {
+                        var dbPage = await _context.FacebookPageSettings.FindAsync(page.PageId);
+                        if (dbPage != null)
+                        {
+                            if (success)
                             {
-                                dbPageSetting.LastPostTime = DateTime.Now;
-                                await _context.SaveChangesAsync();
+                                dbPage.LastPostTime = DateTime.UtcNow;
+                                dbPage.LastError = null;
+                            }
+                            else
+                            {
+                                dbPage.LastError = TruncateError(errorDetails);
                             }
                         }
                     }
+
+                    await _context.SaveChangesAsync();
+
+                    if (success)
+                    {
+                        Console.WriteLine($"[FacebookService] Posted to '{page.PageName}' ({page.PageId}) [{normalizedCategory}]: {article.Title} -> {shareLink}");
+                    }
                     else
                     {
-                        var error = await response.Content.ReadAsStringAsync();
-                        Console.WriteLine($"[FacebookService] Failed to post to page '{page.PageName}'. Status: {response.StatusCode}. Error: {error}");
+                        Console.WriteLine($"[FacebookService] Failed posting to '{page.PageName}': {errorDetails}");
                     }
                 }
                 catch (Exception ex)
@@ -106,6 +300,51 @@ namespace WorldNewzWebAPI.Services
                     Console.WriteLine($"[FacebookService] Exception while posting to page '{page.PageName}': {ex.Message}");
                 }
             }
+        }
+
+        public async Task<(bool Success, string? PostId, string? Error)> PublishFeedLinkAsync(
+            string pageId,
+            string pageAccessToken,
+            string message,
+            string link,
+            string? graphVersionOverride = null)
+        {
+            var version = graphVersionOverride ?? GetGraphApiVersion();
+            var payload = new
+            {
+                message,
+                link
+            };
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/{version}/{pageId}/feed");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pageAccessToken);
+            request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+
+            if (response.IsSuccessStatusCode)
+            {
+                string? postId = null;
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("id", out var idEl))
+                    {
+                        postId = idEl.GetString();
+                    }
+                }
+                catch { }
+                return (true, postId, null);
+            }
+
+            return (false, null, body);
+        }
+
+        private static string? TruncateError(string? error)
+        {
+            if (string.IsNullOrWhiteSpace(error)) return null;
+            return error.Length > 500 ? error.Substring(0, 500) : error;
         }
     }
 }

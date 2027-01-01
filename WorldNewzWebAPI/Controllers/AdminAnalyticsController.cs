@@ -227,16 +227,36 @@ namespace WorldNewzWebAPI.Controllers
                 .Take(12)
                 .ToList();
 
-            var fbPages = await _db.FacebookPageSettings
+            var utcToday = DateTime.UtcNow.Date;
+            var fbCountsToday = await _db.FacebookPostLogs
                 .AsNoTracking()
-                .Select(p => new
-                {
-                    pageId = p.PageId,
-                    pageName = p.PageName,
-                    isActive = p.IsActive,
-                    lastPostTime = p.LastPostTime
-                })
+                .Where(l => l.Status == "Posted" && l.PostedAtUtc >= utcToday)
+                .GroupBy(l => l.PageId)
+                .Select(g => new { PageId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.PageId, x => x.Count);
+
+            var fbPagesRaw = await _db.FacebookPageSettings
+                .AsNoTracking()
                 .ToListAsync();
+
+            var fbPages = fbPagesRaw.Select(p => new
+            {
+                pageId = p.PageId,
+                pageName = p.PageName,
+                isActive = p.IsActive,
+                lastPostTime = p.LastPostTime,
+                assignedCategories = string.IsNullOrWhiteSpace(p.AssignedCategories) ? "*" : p.AssignedCategories,
+                maxPostsPerDay = p.MaxPostsPerDay,
+                minIntervalMinutes = p.MinIntervalMinutes,
+                isLongLivedToken = p.IsLongLivedToken,
+                lastError = p.LastError,
+                postsToday = fbCountsToday.TryGetValue(p.PageId, out var c) ? c : 0
+            }).ToList();
+
+            var fbPostedToday = fbCountsToday.Values.Sum();
+            var fbFailedToday = await _db.FacebookPostLogs
+                .AsNoTracking()
+                .CountAsync(l => l.Status == "Failed" && l.PostedAtUtc >= utcToday);
 
             var ga4 = await _ga.GetGa4ReportAsync(days);
 
@@ -245,6 +265,13 @@ namespace WorldNewzWebAPI.Controllers
                 telemetryStartedAtUtc = _telemetry.StartedAtUtc.ToString("o"),
                 referrers,
                 facebookPages = fbPages,
+                facebookSummary = new
+                {
+                    activePages = fbPages.Count(p => p.isActive),
+                    totalPages = fbPages.Count,
+                    postedToday = fbPostedToday,
+                    failedToday = fbFailedToday
+                },
                 ga4
             });
         }

@@ -245,8 +245,13 @@ const getStoredAdminAuthConfig = () => {
 };
 
 export const fetchFacebookSettings = () => apiClient.get("/facebooksettings", getStoredAdminAuthConfig());
+export const fetchFacebookConfigStatus = () => apiClient.get("/facebooksettings/config-status", getStoredAdminAuthConfig());
+export const fetchFacebookLogs = (pageId?: string, limit = 50) =>
+  apiClient.get("/facebooksettings/logs", { ...getStoredAdminAuthConfig(), params: { ...(pageId ? { pageId } : {}), limit } });
 export const fetchFacebookPages = (userAccessToken: string) => apiClient.post("/facebooksettings/fetch-pages", { userAccessToken }, getStoredAdminAuthConfig());
 export const saveFacebookSettings = (settings: any[]) => apiClient.post("/facebooksettings/save", settings, getStoredAdminAuthConfig());
+export const updateFacebookPage = (pageId: string, payload: { isActive?: boolean; assignedCategories?: string; keywordFilters?: string; maxPostsPerDay?: number; minIntervalMinutes?: number }) =>
+  apiClient.put(`/facebooksettings/${pageId}`, payload, getStoredAdminAuthConfig());
 export const toggleFacebookPage = (pageId: string) => apiClient.post(`/facebooksettings/toggle/${pageId}`, {}, getStoredAdminAuthConfig());
 export const deleteFacebookPage = (pageId: string) => apiClient.delete(`/facebooksettings/${pageId}`, getStoredAdminAuthConfig());
 export const testFacebookPost = (pageId: string) => apiClient.post(`/facebooksettings/test/${pageId}`, {}, getStoredAdminAuthConfig());
