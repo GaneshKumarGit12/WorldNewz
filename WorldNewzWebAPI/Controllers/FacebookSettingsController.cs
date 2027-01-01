@@ -515,17 +515,18 @@ namespace WorldNewzWebAPI.Controllers
                     title = matchedArticle.Title;
                     articleUrl = matchedArticle.Url ?? string.Empty;
                     shareLink = FacebookService.BuildArticleShareUrl(matchedArticle, null, category);
-                    var hashtags = FacebookService.BuildCategoryHashtag(category);
-                    var desc = string.IsNullOrWhiteSpace(matchedArticle.Description) ? "" : $"\n\n{matchedArticle.Description.Trim()}";
-                    message = $"{title}{desc}\n\n#WorldNewzs {hashtags}";
+                    message = FacebookService.BuildProfessionalPostMessage(title, matchedArticle.Description, category);
                 }
                 else
                 {
                     category = "test";
-                    title = "Test Integration Post from WorldNewzs Dashboard";
+                    title = "WorldNewzs News Update";
                     articleUrl = "https://worldnewzs.in";
-                    shareLink = "https://worldnewzs.in?utm_source=facebook&utm_medium=social&utm_campaign=test";
-                    message = $"{title}\n\nVerification post triggered on {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC to confirm automated posting.\n\n#WorldNewzs";
+                    shareLink = "https://worldnewzs.in?utm_source=facebook&utm_medium=social&utm_campaign=launch";
+                    message = FacebookService.BuildProfessionalPostMessage(
+                        "WorldNewzs — Verified News, Analysis & Daily Briefings",
+                        "Stay updated with breaking stories across India, world politics, technology, AI, business, sports, and science.",
+                        "discover");
                 }
 
                 var (success, fbPostId, errorDetails) = await _fbService.PublishFeedLinkAsync(page.PageId, page.AccessToken, message, shareLink);

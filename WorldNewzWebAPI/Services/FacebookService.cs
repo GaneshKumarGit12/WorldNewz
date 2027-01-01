@@ -51,6 +51,59 @@ namespace WorldNewzWebAPI.Services
             return $"https://worldnewzs.in/article/{Uri.EscapeDataString(slug)}?utm_source=facebook&utm_medium=social&utm_campaign={Uri.EscapeDataString(campaign)}";
         }
 
+        public static string CleanPostText(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            var text = Regex.Replace(raw, @"<[^>]*>", " "); // strip HTML tags
+            text = Regex.Replace(text, @"\[\+\d+\s*chars\]", "", RegexOptions.IgnoreCase); // strip NewsAPI truncation marker
+            text = Regex.Replace(text, @"https?://\S+", ""); // avoid duplicate raw URLs in caption
+            text = Regex.Replace(text, @"\s+", " ").Trim();
+            return text;
+        }
+
+        public static string TruncateAtSentenceOrWord(string text, int maxLength = 260)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Length <= maxLength) return text;
+            var slice = text.Substring(0, maxLength);
+            var lastPeriod = Math.Max(slice.LastIndexOf(". "), Math.Max(slice.LastIndexOf("! "), slice.LastIndexOf("? ")));
+            if (lastPeriod >= maxLength / 2)
+            {
+                return slice.Substring(0, lastPeriod + 1).Trim();
+            }
+            var lastSpace = slice.LastIndexOf(' ');
+            return (lastSpace > 0 ? slice.Substring(0, lastSpace) : slice).TrimEnd(',', ';', ':', '-') + "…";
+        }
+
+        public static bool IsSafeForPublishing(NewsArticle article)
+        {
+            var title = CleanPostText(article.Title);
+            if (title.Length < 18) return false;
+            if (title.Contains("[Removed]", StringComparison.OrdinalIgnoreCase)) return false;
+            if (Regex.IsMatch(title, @"\b(click here|won't believe|shocking truth|share before deleted|like if you agree)\b", RegexOptions.IgnoreCase))
+                return false;
+            return true;
+        }
+
+        public static string BuildProfessionalPostMessage(string rawTitle, string? rawSummary, string category)
+        {
+            var title = CleanPostText(rawTitle);
+            var summary = TruncateAtSentenceOrWord(CleanPostText(rawSummary), 260);
+            // Keep caption clean and policy-compliant (no hashtag stuffing, no engagement bait)
+            var hashtags = BuildCategoryHashtag(category);
+            var sb = new StringBuilder();
+            sb.AppendLine(title);
+            if (!string.IsNullOrWhiteSpace(summary) && !string.Equals(summary, title, StringComparison.OrdinalIgnoreCase))
+            {
+                sb.AppendLine();
+                sb.AppendLine(summary);
+            }
+            sb.AppendLine();
+            sb.AppendLine("Read the full story on WorldNewzs.");
+            sb.AppendLine();
+            sb.Append($"#WorldNewzs {hashtags}");
+            return sb.ToString();
+        }
+
         public static string BuildCategoryHashtag(string category)
         {
             var normalized = (category ?? "discover").Trim().ToLowerInvariant();
@@ -175,6 +228,12 @@ namespace WorldNewzWebAPI.Services
                 return;
             }
 
+            if (!IsSafeForPublishing(article))
+            {
+                Console.WriteLine($"[FacebookService] Skipping article failing editorial quality/safety checks: {article.Title}");
+                return;
+            }
+
             // Look up enriched metadata (slug + social hook) if available
             EnrichedArticle? enriched = null;
             if (!string.IsNullOrEmpty(articleUrl))
@@ -189,14 +248,11 @@ namespace WorldNewzWebAPI.Services
             }
 
             var shareLink = BuildArticleShareUrl(article, enriched?.Slug, normalizedCategory);
-            var hook = !string.IsNullOrWhiteSpace(enriched?.SocialMediaHook)
-                ? enriched!.SocialMediaHook.Trim()
-                : (article.Description ?? string.Empty).Trim();
+            var rawHook = !string.IsNullOrWhiteSpace(enriched?.SocialMediaHook)
+                ? enriched!.SocialMediaHook
+                : article.Description;
 
-            var hashtags = BuildCategoryHashtag(normalizedCategory);
-            var message = string.IsNullOrWhiteSpace(hook)
-                ? $"{article.Title}\n\n#WorldNewzs {hashtags}"
-                : $"{article.Title}\n\n{hook}\n\n#WorldNewzs {hashtags}";
+            var message = BuildProfessionalPostMessage(article.Title, rawHook, normalizedCategory);
 
             var utcToday = DateTime.UtcNow.Date;
             var graphVersion = GetGraphApiVersion();
