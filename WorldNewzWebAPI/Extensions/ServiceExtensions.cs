@@ -246,6 +246,7 @@ namespace WorldNewzWebAPI.Extensions
             services.AddHttpClient<LiveStreamService>();
             services.AddHttpClient<WeatherService>();
             services.AddHttpClient<FacebookService>();
+            services.AddHttpClient<InstagramService>();
             services.AddHttpClient<PinterestService>();
             services.AddHttpClient<MarketDataService>();
 

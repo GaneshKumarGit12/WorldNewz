@@ -264,6 +264,38 @@ namespace WorldNewzWebAPI.Controllers
                 .AsNoTracking()
                 .CountAsync(l => l.Status == "Failed" && l.PostedAtUtc >= utcToday);
 
+            // Independent Instagram status & counts (never impacts Facebook)
+            var igCountsToday = await _db.InstagramPostLogs
+                .AsNoTracking()
+                .Where(l => l.Status == "Posted" && l.PostedAtUtc >= utcToday)
+                .GroupBy(l => l.IgUserId)
+                .Select(g => new { IgUserId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.IgUserId, x => x.Count);
+
+            var igAccountsRaw = await _db.InstagramAccountSettings
+                .AsNoTracking()
+                .ToListAsync();
+
+            var igAccounts = igAccountsRaw.Select(a => new
+            {
+                igUserId = a.IgUserId,
+                username = a.Username,
+                name = a.Name,
+                linkedPageId = a.LinkedPageId,
+                isActive = a.IsActive,
+                lastPostTime = a.LastPostTime,
+                assignedCategories = string.IsNullOrWhiteSpace(a.AssignedCategories) ? "*" : a.AssignedCategories,
+                maxPostsPerDay = a.MaxPostsPerDay,
+                minIntervalMinutes = a.MinIntervalMinutes,
+                lastError = a.LastError,
+                postsToday = igCountsToday.TryGetValue(a.IgUserId, out var ic) ? ic : 0
+            }).ToList();
+
+            var igPostedToday = igCountsToday.Values.Sum();
+            var igFailedToday = await _db.InstagramPostLogs
+                .AsNoTracking()
+                .CountAsync(l => l.Status == "Failed" && l.PostedAtUtc >= utcToday);
+
             var ga4 = await _ga.GetGa4ReportAsync(days);
 
             return Ok(new
@@ -277,6 +309,14 @@ namespace WorldNewzWebAPI.Controllers
                     totalPages = fbPages.Count,
                     postedToday = fbPostedToday,
                     failedToday = fbFailedToday
+                },
+                instagramAccounts = igAccounts,
+                instagramSummary = new
+                {
+                    activeAccounts = igAccounts.Count(a => a.isActive),
+                    totalAccounts = igAccounts.Count,
+                    postedToday = igPostedToday,
+                    failedToday = igFailedToday
                 },
                 ga4
             });

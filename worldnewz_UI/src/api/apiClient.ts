@@ -258,6 +258,21 @@ export const testFacebookPost = (pageId: string) => apiClient.post(`/facebookset
 export const runFacebookAutoPostNow = (ignoreSpacing = false) =>
   apiClient.post(`/facebooksettings/run-now`, {}, { ...getStoredAdminAuthConfig(), params: { ignoreSpacing } });
 
+// Instagram Graph API Automation (reuses linked Facebook Page tokens server-side; zero secrets sent to frontend)
+export const fetchInstagramConfigStatus = () => apiClient.get("/instagramsettings/config-status", getStoredAdminAuthConfig());
+export const fetchInstagramAccounts = () => apiClient.get("/instagramsettings", getStoredAdminAuthConfig());
+export const discoverInstagramAccounts = () => apiClient.post("/instagramsettings/discover", {}, getStoredAdminAuthConfig());
+export const saveInstagramAccounts = (accounts: any[]) => apiClient.post("/instagramsettings/save", accounts, getStoredAdminAuthConfig());
+export const updateInstagramAccount = (igUserId: string, payload: { isActive?: boolean; assignedCategories?: string; keywordFilters?: string; maxPostsPerDay?: number; minIntervalMinutes?: number }) =>
+  apiClient.put(`/instagramsettings/${igUserId}`, payload, getStoredAdminAuthConfig());
+export const toggleInstagramAccount = (igUserId: string) => apiClient.post(`/instagramsettings/toggle/${igUserId}`, {}, getStoredAdminAuthConfig());
+export const deleteInstagramAccount = (igUserId: string) => apiClient.delete(`/instagramsettings/${igUserId}`, getStoredAdminAuthConfig());
+export const testInstagramPost = (igUserId: string) => apiClient.post(`/instagramsettings/test/${igUserId}`, {}, getStoredAdminAuthConfig());
+export const fetchInstagramLogs = (igUserId?: string, limit = 50) =>
+  apiClient.get("/instagramsettings/logs", { ...getStoredAdminAuthConfig(), params: { ...(igUserId ? { igUserId } : {}), limit } });
+export const runInstagramAutoPostNow = (ignoreSpacing = false) =>
+  apiClient.post("/instagramsettings/run-now", {}, { ...getStoredAdminAuthConfig(), params: { ignoreSpacing } });
+
 // New Category feeds
 export const fetchServices = (params?: SearchParams) => apiClient.get("/news/services", { params });
 export const fetchGaming = (params?: SearchParams) => apiClient.get("/news/gaming", { params });

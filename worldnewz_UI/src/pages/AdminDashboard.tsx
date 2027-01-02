@@ -88,6 +88,7 @@ import { GscPerformancePanel } from "../components/admin/GscPerformancePanel";
 import { Ga4AudiencePanel } from "../components/admin/Ga4AudiencePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
 import { FacebookAutomationPanel } from "../components/admin/FacebookAutomationPanel";
+import { InstagramAutomationPanel } from "../components/admin/InstagramAutomationPanel";
 import { NewsDataIoPanel } from "../components/admin/NewsDataIoPanel";
 import { AutoNewsPanel } from "../components/admin/AutoNewsPanel";
 import {
@@ -183,7 +184,10 @@ const AdminDashboard: React.FC = () => {
   const [activeModule, setActiveModule] = useState<ModuleKey>(
     validModules.includes(initialModule) ? initialModule : "overview"
   );
-  const [socialTab, setSocialTab] = useState<number>(() => (searchParams.get("tab") === "pages" ? 1 : 0));
+  const [socialTab, setSocialTab] = useState<number>(() => {
+    const t = searchParams.get("tab");
+    return t === "pages" ? 1 : t === "instagram" ? 2 : 0;
+  });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [days, setDays] = useState<number>(28);
   const [gscSearchType, setGscSearchType] = useState<string>("web");
@@ -1181,6 +1185,7 @@ const AdminDashboard: React.FC = () => {
                     >
                       <Tab id="admin-social-tab-overview" label="Overview & Referrers" />
                       <Tab id="admin-social-tab-pages" label="Manage Facebook Pages" />
+                      <Tab id="admin-social-tab-instagram" label="Manage Instagram" />
                     </Tabs>
 
                     {socialTab === 0 && socialData && (
@@ -1238,11 +1243,60 @@ const AdminDashboard: React.FC = () => {
                             </Table></TableContainer>
                           )}
                         </CardContent></Card>
+
+                        <Card><CardContent>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+                            <Box>
+                              <Typography variant="h6">Connected Instagram Accounts</Typography>
+                              {socialData.instagramSummary && (
+                                <Typography variant="caption" color="text.secondary">
+                                  {socialData.instagramSummary.activeAccounts}/{socialData.instagramSummary.totalAccounts} active · {socialData.instagramSummary.postedToday} posted today · {socialData.instagramSummary.failedToday} failed today
+                                </Typography>
+                              )}
+                            </Box>
+                            <Button id="admin-social-manage-instagram-btn" size="small" onClick={() => setSocialTab(2)} variant="contained" sx={{ bgcolor: "#E4405F", "&:hover": { bgcolor: "#C13584" } }}>
+                              Manage Instagram
+                            </Button>
+                          </Box>
+                          {!socialData.instagramAccounts || socialData.instagramAccounts.length === 0 ? (
+                            <Typography variant="body2" color="text.secondary">No Instagram accounts configured yet.</Typography>
+                          ) : (
+                            <TableContainer><Table size="small">
+                              <TableHead><TableRow><TableCell>Account</TableCell><TableCell>Categories</TableCell><TableCell>Today / Cap</TableCell><TableCell>Gap</TableCell><TableCell>Status</TableCell><TableCell>Last Post</TableCell></TableRow></TableHead>
+                              <TableBody>
+                                {socialData.instagramAccounts.map((a: any) => (
+                                  <TableRow key={a.igUserId}>
+                                    <TableCell sx={{ fontWeight: 600 }}>
+                                      @{a.username || a.name}
+                                      {a.lastError && (
+                                        <Typography variant="caption" color="error" display="block">
+                                          {a.lastError}
+                                        </Typography>
+                                      )}
+                                    </TableCell>
+                                    <TableCell>{a.assignedCategories === "*" ? "All" : a.assignedCategories}</TableCell>
+                                    <TableCell>{a.postsToday ?? 0}/{a.maxPostsPerDay === 0 ? "∞" : (a.maxPostsPerDay ?? 6)}</TableCell>
+                                    <TableCell>{a.minIntervalMinutes}m</TableCell>
+                                    <TableCell><Chip size="small" color={a.isActive ? "success" : "default"} label={a.isActive ? "Active" : "Paused"} /></TableCell>
+                                    <TableCell>{formatDateTime(a.lastPostTime)}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table></TableContainer>
+                          )}
+                        </CardContent></Card>
                       </>
                     )}
 
                     {socialTab === 1 && (
                       <FacebookAutomationPanel
+                        onUnauthorized={handleUnauthorized}
+                        onSettingsChanged={() => adminToken && loadActiveModule(adminToken)}
+                      />
+                    )}
+
+                    {socialTab === 2 && (
+                      <InstagramAutomationPanel
                         onUnauthorized={handleUnauthorized}
                         onSettingsChanged={() => adminToken && loadActiveModule(adminToken)}
                       />

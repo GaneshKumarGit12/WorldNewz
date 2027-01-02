@@ -567,6 +567,44 @@ namespace WorldNewzWebAPI.Extensions
                         ", "FacebookPostLogs", logger);
 
                         SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""InstagramAccountSettings"" (
+                                ""IgUserId"" TEXT PRIMARY KEY,
+                                ""Username"" TEXT NOT NULL,
+                                ""Name"" TEXT NOT NULL,
+                                ""ProfilePictureUrl"" TEXT NULL,
+                                ""LinkedPageId"" TEXT NOT NULL,
+                                ""IsActive"" BOOLEAN NOT NULL DEFAULT FALSE,
+                                ""AssignedCategories"" TEXT NOT NULL DEFAULT '*',
+                                ""KeywordFilters"" TEXT NOT NULL DEFAULT '',
+                                ""MaxPostsPerDay"" INTEGER NOT NULL DEFAULT 6,
+                                ""MinIntervalMinutes"" INTEGER NOT NULL DEFAULT 60,
+                                ""LastPostTime"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""LastError"" TEXT NULL
+                            );
+                        ", "InstagramAccountSettings", logger);
+
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""InstagramPostLogs"" (
+                                ""Id"" SERIAL PRIMARY KEY,
+                                ""IgUserId"" TEXT NOT NULL,
+                                ""Username"" TEXT NOT NULL,
+                                ""Category"" TEXT NOT NULL,
+                                ""ArticleTitle"" TEXT NOT NULL,
+                                ""ArticleUrl"" TEXT NOT NULL,
+                                ""ImageUrl"" TEXT NOT NULL,
+                                ""SharedLink"" TEXT NOT NULL,
+                                ""ContainerId"" TEXT NULL,
+                                ""InstagramMediaId"" TEXT NULL,
+                                ""Status"" TEXT NOT NULL,
+                                ""RetryCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""ErrorMessage"" TEXT NULL,
+                                ""PostedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL
+                            );
+                            CREATE INDEX IF NOT EXISTS ""IX_InstagramPostLogs_IgUserId_PostedAtUtc"" ON ""InstagramPostLogs"" (""IgUserId"", ""PostedAtUtc"");
+                            CREATE INDEX IF NOT EXISTS ""IX_InstagramPostLogs_IgUserId_ArticleUrl"" ON ""InstagramPostLogs"" (""IgUserId"", ""ArticleUrl"");
+                        ", "InstagramPostLogs", logger);
+
+                        SafeExecuteSql(db, @"
                             DELETE FROM ""AmazonProducts"" 
                             WHERE ""Asin"" = 'B0GR1YWWQ6' OR ""Title"" ILIKE '%D-Force Vitamin D3 60000 IU%';
                         ", "PurgeExpiredAmazonProducts", logger);
@@ -645,6 +683,44 @@ namespace WorldNewzWebAPI.Extensions
                             );
                             CREATE INDEX IF NOT EXISTS IX_FacebookPostLogs_PageId_PostedAtUtc ON FacebookPostLogs (PageId, PostedAtUtc);
                             CREATE INDEX IF NOT EXISTS IX_FacebookPostLogs_PageId_ArticleUrl ON FacebookPostLogs (PageId, ArticleUrl);
+                        ");
+
+                        db.Database.ExecuteSqlRaw(@"
+                            CREATE TABLE IF NOT EXISTS InstagramAccountSettings (
+                                IgUserId TEXT PRIMARY KEY,
+                                Username TEXT NOT NULL,
+                                Name TEXT NOT NULL,
+                                ProfilePictureUrl TEXT NULL,
+                                LinkedPageId TEXT NOT NULL,
+                                IsActive INTEGER NOT NULL DEFAULT 0,
+                                AssignedCategories TEXT NOT NULL DEFAULT '*',
+                                KeywordFilters TEXT NOT NULL DEFAULT '',
+                                MaxPostsPerDay INTEGER NOT NULL DEFAULT 6,
+                                MinIntervalMinutes INTEGER NOT NULL DEFAULT 60,
+                                LastPostTime TEXT NULL,
+                                LastError TEXT NULL
+                            );
+                        ");
+
+                        db.Database.ExecuteSqlRaw(@"
+                            CREATE TABLE IF NOT EXISTS InstagramPostLogs (
+                                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                IgUserId TEXT NOT NULL,
+                                Username TEXT NOT NULL,
+                                Category TEXT NOT NULL,
+                                ArticleTitle TEXT NOT NULL,
+                                ArticleUrl TEXT NOT NULL,
+                                ImageUrl TEXT NOT NULL,
+                                SharedLink TEXT NOT NULL,
+                                ContainerId TEXT NULL,
+                                InstagramMediaId TEXT NULL,
+                                Status TEXT NOT NULL,
+                                RetryCount INTEGER NOT NULL DEFAULT 0,
+                                ErrorMessage TEXT NULL,
+                                PostedAtUtc TEXT NOT NULL
+                            );
+                            CREATE INDEX IF NOT EXISTS IX_InstagramPostLogs_IgUserId_PostedAtUtc ON InstagramPostLogs (IgUserId, PostedAtUtc);
+                            CREATE INDEX IF NOT EXISTS IX_InstagramPostLogs_IgUserId_ArticleUrl ON InstagramPostLogs (IgUserId, ArticleUrl);
                         ");
 
                         db.Database.ExecuteSqlRaw(@"

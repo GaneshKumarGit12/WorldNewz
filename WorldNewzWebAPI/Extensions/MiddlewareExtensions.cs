@@ -39,6 +39,7 @@ namespace WorldNewzWebAPI.Extensions
 
                             if (path.Contains("polls", StringComparison.OrdinalIgnoreCase) ||
                                 path.Contains("facebooksettings", StringComparison.OrdinalIgnoreCase) ||
+                                path.Contains("instagramsettings", StringComparison.OrdinalIgnoreCase) ||
                                 path.Contains("/admin", StringComparison.OrdinalIgnoreCase))
                             {
                                 context.Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
