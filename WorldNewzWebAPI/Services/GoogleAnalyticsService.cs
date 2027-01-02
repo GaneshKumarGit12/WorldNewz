@@ -818,8 +818,28 @@ namespace WorldNewzWebAPI.Services
                     };
                 }
 
-                // Fill continuous calendar dates so X-axis matches Google Search Console's true timeline
+                // Fill continuous calendar dates ONLY through the latest date GSC actually returned
+                // so the ~2-day Search Console reporting lag never draws a fake cliff drop to zero
+                // or skews consistency/streak/momentum metrics.
                 var rawByDate = dateRes.Rows.ToDictionary(r => r.Key, r => r, StringComparer.Ordinal);
+                var effectiveEndDt = endDt;
+                DateTime? latestReportedDt = null;
+                foreach (var r in dateRes.Rows)
+                {
+                    if (DateTime.TryParseExact(r.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDt))
+                    {
+                        if (!latestReportedDt.HasValue || parsedDt > latestReportedDt.Value)
+                            latestReportedDt = parsedDt;
+                    }
+                }
+                if (latestReportedDt.HasValue && latestReportedDt.Value < effectiveEndDt)
+                {
+                    effectiveEndDt = latestReportedDt.Value;
+                }
+                var dataThroughDate = latestReportedDt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var lagDays = latestReportedDt.HasValue ? Math.Max(0, (endDt - latestReportedDt.Value).Days) : 0;
+
+                var effectiveDays = Math.Max(1, (effectiveEndDt - startDt).Days + 1);
                 var daily = new List<object>();
                 double totalClicks = 0;
                 double totalImpressions = 0;
@@ -836,7 +856,7 @@ namespace WorldNewzWebAPI.Services
 
                 var dailyRawList = new List<(string Date, double Clicks, double Impressions)>();
 
-                for (var d = startDt; d <= endDt; d = d.AddDays(1))
+                for (var d = startDt; d <= effectiveEndDt; d = d.AddDays(1))
                 {
                     var key = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     if (rawByDate.TryGetValue(key, out var row))
@@ -899,7 +919,7 @@ namespace WorldNewzWebAPI.Services
 
                 var avgCtr = totalImpressions > 0 ? Math.Round((totalClicks / totalImpressions) * 100, 2) : 0;
                 var avgPosition = totalImpressions > 0 ? Math.Round(weightedPosSum / totalImpressions, 1) : 0;
-                var consistencyScore = safeDays > 0 ? (int)Math.Round((double)activeDays / safeDays * 100) : 0;
+                var consistencyScore = effectiveDays > 0 ? (int)Math.Round((double)activeDays / effectiveDays * 100) : 0;
 
                 // Momentum: compare second half vs first half of the selected window
                 double firstHalfImp = 0, secondHalfImp = 0;
@@ -945,6 +965,8 @@ namespace WorldNewzWebAPI.Services
                     searchType = safeType,
                     startDate,
                     endDate,
+                    dataThroughDate,
+                    lagDays,
                     days = safeDays,
                     fetchedAtUtc = DateTime.UtcNow.ToString("o"),
                     totalClicks = Math.Round(totalClicks, 0),
@@ -954,7 +976,7 @@ namespace WorldNewzWebAPI.Services
                     insights = new
                     {
                         activeDays,
-                        totalDays = safeDays,
+                        totalDays = effectiveDays,
                         consistencyScore,
                         bestStreakDays = bestStreak,
                         firstHalfImpressions = Math.Round(firstHalfImp, 0),

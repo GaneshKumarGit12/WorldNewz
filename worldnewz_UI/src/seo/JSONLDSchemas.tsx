@@ -206,6 +206,7 @@ export const JSONLDNewsArticle = ({ article }: { article: Article }) => {
       ...(isExternalSource ? { isBasedOn: article.sourceUrl } : {}),
       articleSection: article.category,
       inLanguage: 'en-US',
+      isAccessibleForFree: true,
       author: {
         '@type': 'Person',
         name: article.authorName || 'WorldNewzs Editorial Desk',

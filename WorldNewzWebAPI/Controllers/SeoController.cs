@@ -32,7 +32,8 @@ namespace WorldNewzWebAPI.Controllers
 
             var sb = new StringBuilder();
             sb.AppendLine(@"<?xml version=""1.0"" encoding=""UTF-8""?>");
-            sb.AppendLine(@"<urlset xmlns=""http://www.sitemaps.org/schemas/sitemap/0.9"">");
+            sb.AppendLine(@"<urlset xmlns=""http://www.sitemaps.org/schemas/sitemap/0.9""");
+            sb.AppendLine(@"        xmlns:image=""http://www.google.com/schemas/sitemap-image/1.1"">");
 
             var pages = new[]
             {
@@ -79,7 +80,17 @@ namespace WorldNewzWebAPI.Controllers
                 ("contact", "0.7", "monthly"),
                 ("editorial-briefings", "0.8", "daily"),
                 ("editorial-guidelines", "0.6", "monthly"),
-                ("chatbot", "0.8", "daily")
+                ("chatbot", "0.8", "daily"),
+                // E-E-A-T Author Bio Pages
+                ("author/ganesh-kumar", "0.6", "monthly"),
+                ("author/marcus-sterling", "0.6", "monthly"),
+                ("author/elena-rostova", "0.6", "monthly"),
+                ("author/aris-thorne", "0.6", "monthly"),
+                ("author/clara-vance", "0.6", "monthly"),
+                ("author/derrick-storm", "0.6", "monthly"),
+                ("author/maya-patel", "0.6", "monthly"),
+                ("author/julian-vance", "0.6", "monthly"),
+                ("author/chloe-devereaux", "0.6", "monthly")
             };
 
             var seenUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -104,49 +115,62 @@ namespace WorldNewzWebAPI.Controllers
                     .AsNoTracking()
                     .OrderByDescending(a => a.PublishedAt)
                     .Take(1000)
-                    .Select(a => new { a.Title, a.PublishedAt })
+                    .Select(a => new { a.Title, a.PublishedAt, a.ImageUrl })
                     .ToListAsync();
 
                 foreach (var a in articles)
                 {
+                    if (string.IsNullOrWhiteSpace(a.Title) || a.Title.Trim().Length < 15) continue;
                     var slug = GenerateSlug(a.Title);
                     var url = $"{siteUrl}/article/{slug}";
                     if (!seenUrls.Add(url)) continue;
                     var lastMod = (a.PublishedAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd");
+                    var imageXml = !string.IsNullOrWhiteSpace(a.ImageUrl) && a.ImageUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        ? $@"
+    <image:image>
+      <image:loc>{System.Security.SecurityElement.Escape(a.ImageUrl)}</image:loc>
+      <image:title>{System.Security.SecurityElement.Escape(a.Title)}</image:title>
+    </image:image>"
+                        : string.Empty;
                     sb.AppendLine($@"  <url>
     <loc>{System.Security.SecurityElement.Escape(url)}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
-    <lastmod>{lastMod}</lastmod>
+    <lastmod>{lastMod}</lastmod>{imageXml}
   </url>");
                 }
 
-                // Supplement with verified active/evergreen EnrichedArticles when NewsArticles has few/no rows
-                if (articles.Count < 25)
-                {
-                    var enriched = await _db.EnrichedArticles
-                        .AsNoTracking()
-                        .Where(e => e.RetentionTier != "expired")
-                        .OrderByDescending(e => e.EnrichedAt)
-                        .Take(150)
-                        .Select(e => new { e.Headline, e.Slug, e.EnrichedAt })
-                        .ToListAsync();
+                // Always merge active/evergreen EnrichedArticles (deduplicated via seenUrls)
+                // so permanent indexed briefings never drop out once NewsArticles exceeds 25 rows.
+                var enriched = await _db.EnrichedArticles
+                    .AsNoTracking()
+                    .Where(e => e.RetentionTier != "expired")
+                    .OrderByDescending(e => e.EnrichedAt)
+                    .Take(500)
+                    .Select(e => new { e.Headline, e.Slug, e.EnrichedAt, e.PublishedAt, e.RefinedImageUrl })
+                    .ToListAsync();
 
-                    foreach (var e in enriched)
-                    {
-                        if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
-                        var url = $"{siteUrl}/article/{slug}";
-                        if (!seenUrls.Add(url)) continue;
-                        var lastMod = e.EnrichedAt.ToString("yyyy-MM-dd");
-                        sb.AppendLine($@"  <url>
+                foreach (var e in enriched)
+                {
+                    if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
+                    var url = $"{siteUrl}/article/{slug}";
+                    if (!seenUrls.Add(url)) continue;
+                    var lastMod = (e.PublishedAt ?? e.EnrichedAt).ToString("yyyy-MM-dd");
+                    var imageXml = !string.IsNullOrWhiteSpace(e.RefinedImageUrl) && e.RefinedImageUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        ? $@"
+    <image:image>
+      <image:loc>{System.Security.SecurityElement.Escape(e.RefinedImageUrl)}</image:loc>
+      <image:title>{System.Security.SecurityElement.Escape(e.Headline)}</image:title>
+    </image:image>"
+                        : string.Empty;
+                    sb.AppendLine($@"  <url>
     <loc>{System.Security.SecurityElement.Escape(url)}</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-    <lastmod>{lastMod}</lastmod>
+    <priority>0.7</priority>
+    <lastmod>{lastMod}</lastmod>{imageXml}
   </url>");
-                    }
                 }
             }
             catch (Exception ex)
@@ -204,29 +228,27 @@ namespace WorldNewzWebAPI.Controllers
   </url>");
                 }
 
-                // Supplement with recent EnrichedArticles published/enriched within the last 48 hours
-                if (articles.Count == 0)
+                // Always merge recent non-expired EnrichedArticles published/enriched within the last 48 hours
+                var enrichedNews = await _db.EnrichedArticles
+                    .AsNoTracking()
+                    .Where(e => (e.PublishedAt >= cutoff || e.EnrichedAt >= cutoff) && e.RetentionTier != "expired")
+                    .OrderByDescending(e => e.PublishedAt ?? e.EnrichedAt)
+                    .Take(150)
+                    .Select(e => new { e.Headline, e.Slug, e.PublishedAt, e.EnrichedAt })
+                    .ToListAsync();
+
+                foreach (var e in enrichedNews)
                 {
-                    var enrichedNews = await _db.EnrichedArticles
-                        .AsNoTracking()
-                        .Where(e => e.EnrichedAt >= cutoff && e.RetentionTier != "expired")
-                        .OrderByDescending(e => e.EnrichedAt)
-                        .Take(100)
-                        .Select(e => new { e.Headline, e.Slug, e.EnrichedAt })
-                        .ToListAsync();
+                    if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
+                    var url = $"{siteUrl}/article/{slug}";
+                    if (!seenNewsUrls.Add(url)) continue;
+                    var pubDate = (e.PublishedAt ?? e.EnrichedAt).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss+00:00");
+                    var escapedTitle = System.Security.SecurityElement.Escape(e.Headline);
+                    var escapedUrl = System.Security.SecurityElement.Escape(url);
 
-                    foreach (var e in enrichedNews)
-                    {
-                        if (string.IsNullOrWhiteSpace(e.Headline) || e.Headline.Trim().Length < 20 || e.Headline.StartsWith("Links ", StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        var slug = !string.IsNullOrWhiteSpace(e.Slug) ? e.Slug : GenerateSlug(e.Headline);
-                        var url = $"{siteUrl}/article/{slug}";
-                        if (!seenNewsUrls.Add(url)) continue;
-                        var pubDate = e.EnrichedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss+00:00");
-                        var escapedTitle = System.Security.SecurityElement.Escape(e.Headline);
-                        var escapedUrl = System.Security.SecurityElement.Escape(url);
-
-                        sb.AppendLine($@"  <url>
+                    sb.AppendLine($@"  <url>
     <loc>{escapedUrl}</loc>
     <news:news>
       <news:publication>
@@ -237,7 +259,6 @@ namespace WorldNewzWebAPI.Controllers
       <news:title>{escapedTitle}</news:title>
     </news:news>
   </url>");
-                    }
                 }
             }
             catch (Exception ex)

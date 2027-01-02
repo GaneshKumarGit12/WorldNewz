@@ -66,6 +66,15 @@ export default async function handler(req, res) {
   <url><loc>https://worldnewzs.in/privacy-policy</loc><changefreq>yearly</changefreq><priority>0.3</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority><lastmod>${today}</lastmod></url>
   <url><loc>https://worldnewzs.in/disclaimer</loc><changefreq>yearly</changefreq><priority>0.3</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/ganesh-kumar</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/marcus-sterling</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/elena-rostova</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/aris-thorne</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/clara-vance</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/derrick-storm</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/maya-patel</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/julian-vance</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
+  <url><loc>https://worldnewzs.in/author/chloe-devereaux</loc><changefreq>monthly</changefreq><priority>0.6</priority><lastmod>${today}</lastmod></url>
 </urlset>`;
   
   res.setHeader('Content-Type', 'application/xml');

@@ -84,6 +84,8 @@ interface GscReport {
   searchType?: string;
   startDate?: string;
   endDate?: string;
+  dataThroughDate?: string | null;
+  lagDays?: number;
   days?: number;
   fetchedAtUtc?: string;
   totalClicks?: number;
@@ -1037,9 +1039,12 @@ export const GscPerformancePanel: React.FC<Props> = ({
             <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 1, mt: 1 }}>
               <Typography variant="caption" color="text.secondary">
                 {gsc.fetchedAtUtc ? `Last synced: ${formatDateTime(gsc.fetchedAtUtc)}` : ""}
+                {gsc.dataThroughDate && (gsc.lagDays ?? 0) > 0
+                  ? ` · Data finalized through ${formatFullDate(gsc.dataThroughDate)} (${gsc.lagDays}d GSC lag excluded)`
+                  : ""}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Click any colored scorecard to toggle its line. Google Search Console includes a ~2-day lag on final counts.
+                Click any colored scorecard to toggle its line. Trailing unreported GSC lag days are excluded to avoid false drops.
               </Typography>
             </Box>
           )}
