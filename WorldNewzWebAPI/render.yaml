@@ -39,6 +39,18 @@ services:
         sync: false
       - key: FACEBOOK_GRAPH_API_VERSION
         value: "v27.0"
+      - key: AUTO_NEWS_ENABLED
+        value: "true"
+      - key: AUTO_NEWS_DRY_RUN
+        value: "false"
+      - key: AUTO_NEWS_INTERVAL_HOURS
+        value: "6"
+      - key: AUTO_NEWS_MIN_QUALITY_SCORE
+        value: "55"
+      - key: AUTO_NEWS_MAX_PER_CYCLE
+        value: "80"
+      - key: AUTO_NEWS_COUNTRIES
+        value: "in,us,gb"
     healthCheckPath: "/health"
 
 databases:
