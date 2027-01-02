@@ -233,6 +233,11 @@ namespace WorldNewzWebAPI.Extensions
             {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("WorldNewzApp/1.0 (+https://worldnewz.local)");
             });
+            services.AddHttpClient<INewsDataIoService, NewsDataIoService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(12);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("WorldNewzApp/1.0 (+https://worldnewzs.in)");
+            });
             services.AddHttpClient<ShortVideoService>();
             services.AddHttpClient<PodcastVideoService>();
             services.AddHttpClient<LiveStreamService>();

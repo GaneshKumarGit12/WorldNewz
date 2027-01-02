@@ -27,6 +27,7 @@ namespace WorldNewzWebAPI.Services
         private readonly IMemoryCache _cache;
         private readonly WorldNewsDbContext _db;
         private readonly ApiTelemetryService _telemetry;
+        private readonly INewsDataIoService _newsDataIoService;
         private static readonly object _lock = new object();
         private static DateTime? _newsApiSuspendedUntil = null;
         private static DateTime? _worldNewsApiSuspendedUntil = null;
@@ -40,12 +41,18 @@ namespace WorldNewzWebAPI.Services
         private readonly string? _worldNewsApiKey;
         private readonly string? _gNewsApiKey;
 
-        public NewsApiService(HttpClient httpClient, IMemoryCache cache, WorldNewsDbContext db, ApiTelemetryService telemetry)
+        public NewsApiService(
+            HttpClient httpClient,
+            IMemoryCache cache,
+            WorldNewsDbContext db,
+            ApiTelemetryService telemetry,
+            INewsDataIoService newsDataIoService)
         {
             _httpClient = httpClient;
             _cache = cache;
             _db = db;
             _telemetry = telemetry;
+            _newsDataIoService = newsDataIoService;
             _newsApiKey = Environment.GetEnvironmentVariable("NEWS_API_KEY");
             _worldNewsApiKey = Environment.GetEnvironmentVariable("WORLDNEWS_API_KEY");
             _gNewsApiKey = Environment.GetEnvironmentVariable("GNEWS_API_KEY");
@@ -543,6 +550,16 @@ namespace WorldNewzWebAPI.Services
                 }
             }
 
+            if (!result.Success && _newsDataIoService.IsConfigured)
+            {
+                Console.WriteLine("[NewsApiService] NewsAPI/WorldNewsAPI unavailable. Trying WorldNewzs Data IO...");
+                var dataIoResult = await _newsDataIoService.FetchNewsAsync(context);
+                if (dataIoResult.Success)
+                {
+                    result = dataIoResult;
+                }
+            }
+
             if (!result.Success)
             {
                 Console.WriteLine("[NewsApiService] NewsAPI/WorldNewsAPI unavailable. Trying GNews live fallback...");
@@ -605,31 +622,43 @@ namespace WorldNewzWebAPI.Services
 
             var taskNews = TryNewsApiAsync(context);
             var taskWorld = TryWorldNewsApiAsync(context);
+            var taskDataIo = _newsDataIoService.IsConfigured
+                ? _newsDataIoService.FetchNewsAsync(context)
+                : Task.FromResult(new NewsApiFetchResult(false, "", null));
 
-            await Task.WhenAll(taskNews, taskWorld);
+            await Task.WhenAll(taskNews, taskWorld, taskDataIo);
 
             var combinedArticlesList = new System.Collections.Generic.List<JsonNode>();
+            var seenUrls = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int totalResults = 0;
 
-            if (taskNews.Result.Success)
+            void AppendArticlesFromResult(NewsApiFetchResult fetchRes)
             {
-                using var doc = JsonDocument.Parse(taskNews.Result.Body);
-                if (doc.RootElement.TryGetProperty("articles", out var newsArts) && newsArts.ValueKind == JsonValueKind.Array)
+                if (!fetchRes.Success || string.IsNullOrWhiteSpace(fetchRes.Body)) return;
+                try
                 {
-                    totalResults += doc.RootElement.TryGetProperty("totalResults", out var tr) ? tr.GetInt32() : 0;
-                    foreach (var a in newsArts.EnumerateArray()) combinedArticlesList.Add(JsonNode.Parse(a.GetRawText())!);
+                    using var doc = JsonDocument.Parse(fetchRes.Body);
+                    if (doc.RootElement.TryGetProperty("articles", out var arts) && arts.ValueKind == JsonValueKind.Array)
+                    {
+                        totalResults += doc.RootElement.TryGetProperty("totalResults", out var tr) && tr.ValueKind == JsonValueKind.Number ? tr.GetInt32() : 0;
+                        foreach (var a in arts.EnumerateArray())
+                        {
+                            var artUrl = a.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+                            if (!string.IsNullOrWhiteSpace(artUrl) && !seenUrls.Add(artUrl))
+                                continue;
+                            combinedArticlesList.Add(JsonNode.Parse(a.GetRawText())!);
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore malformed provider response
                 }
             }
 
-            if (taskWorld.Result.Success)
-            {
-                using var doc = JsonDocument.Parse(taskWorld.Result.Body);
-                if (doc.RootElement.TryGetProperty("articles", out var worldArts) && worldArts.ValueKind == JsonValueKind.Array)
-                {
-                    totalResults += doc.RootElement.TryGetProperty("totalResults", out var tr) ? tr.GetInt32() : 0;
-                    foreach (var a in worldArts.EnumerateArray()) combinedArticlesList.Add(JsonNode.Parse(a.GetRawText())!);
-                }
-            }
+            AppendArticlesFromResult(taskNews.Result);
+            AppendArticlesFromResult(taskWorld.Result);
+            AppendArticlesFromResult(taskDataIo.Result);
 
             var sortedArticles = combinedArticlesList.OrderBy(a => 
             {
@@ -683,7 +712,7 @@ namespace WorldNewzWebAPI.Services
 
             var result = new NewsApiFetchResult(true, resultObject.ToJsonString(), 200);
 
-            if (combinedArticlesList.Count > 0 && (taskNews.Result.Success || taskWorld.Result.Success))
+            if (combinedArticlesList.Count > 0 && (taskNews.Result.Success || taskWorld.Result.Success || taskDataIo.Result.Success))
             {
                 _cache.Set(cacheKey, result, TimeSpan.FromMinutes(60));
             }

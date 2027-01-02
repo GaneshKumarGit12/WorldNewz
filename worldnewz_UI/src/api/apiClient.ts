@@ -681,6 +681,52 @@ export const exportAdminReport = (section: string, format: "csv" | "json", days:
     responseType: "blob",
   });
 
+export interface NewsDataIoAdminQueryParams {
+  q?: string;
+  category?: string;
+  country?: string;
+  language?: string;
+  size?: number;
+  page?: string;
+}
+
+export interface NewsDataIoAdminArticle {
+  source?: { id?: string | null; name?: string };
+  author?: string | null;
+  title?: string;
+  description?: string;
+  url?: string;
+  urlToImage?: string;
+  publishedAt?: string;
+  content?: string | null;
+}
+
+export interface NewsDataIoAdminQueryResponse {
+  success: boolean;
+  provider: string;
+  statusCode?: number | null;
+  latencyMs: number;
+  queryUrl: string;
+  totalResults?: number;
+  nextPage?: string | null;
+  error?: string;
+  articles?: NewsDataIoAdminArticle[];
+  rawJson?: unknown;
+}
+
+export const queryAdminNewsDataIo = (token: string, params: NewsDataIoAdminQueryParams) =>
+  apiClient.get<NewsDataIoAdminQueryResponse>("/admin/analytics/newsdata-io/query", {
+    ...adminAuthHeaders(token),
+    params,
+  });
+
+export const resetAdminNewsDataIo = (token: string) =>
+  apiClient.post<{ success: boolean; provider: string; message: string }>(
+    "/admin/analytics/newsdata-io/reset",
+    {},
+    adminAuthHeaders(token)
+  );
+
 export const deleteQuizHistory = (id: number, token: string) =>
   apiClient.delete(`/admin/quiz-history/${id}`, adminAuthHeaders(token));
 

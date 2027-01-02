@@ -110,7 +110,7 @@ namespace WorldNewzWebAPI.Services
                 calls = _providerCalls.ToList();
             }
 
-            var knownProviders = new[] { "NewsAPI", "WorldNewsAPI", "GNews", "SauravTech", "DBFallback" };
+            var knownProviders = new[] { "NewsAPI", "WorldNewsAPI", NewsDataIoService.ProviderName, "GNews", "SauravTech", "DBFallback" };
             var allNames = knownProviders
                 .Concat(calls.Select(c => c.Provider))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -120,6 +120,7 @@ namespace WorldNewzWebAPI.Services
             var result = new List<ProviderHealthSnapshot>();
 
             var sauravEnabled = string.Equals(Environment.GetEnvironmentVariable("ENABLE_SAURAVTECH_BACKUP"), "true", StringComparison.OrdinalIgnoreCase);
+            var newsDataConfigured = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NEWSDATA_API_KEY"));
 
             foreach (var name in allNames)
             {
@@ -134,13 +135,15 @@ namespace WorldNewzWebAPI.Services
 
                 string status = (name.Equals("SauravTech", StringComparison.OrdinalIgnoreCase) && !sauravEnabled)
                     ? "Disabled"
-                    : isSuspended
-                        ? "Suspended"
-                        : pCalls.Count == 0
-                            ? "Idle"
-                            : errs == 0 || (double)succ / pCalls.Count >= 0.8
-                                ? "Healthy"
-                                : "Degraded";
+                    : (name.Equals(NewsDataIoService.ProviderName, StringComparison.OrdinalIgnoreCase) && !newsDataConfigured)
+                        ? "Not Configured"
+                        : isSuspended
+                            ? "Suspended"
+                            : pCalls.Count == 0
+                                ? "Idle"
+                                : errs == 0 || (double)succ / pCalls.Count >= 0.8
+                                    ? "Healthy"
+                                    : "Degraded";
 
                 result.Add(new ProviderHealthSnapshot
                 {

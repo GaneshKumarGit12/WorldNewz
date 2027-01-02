@@ -22,6 +22,7 @@ namespace WorldNewzWebAPI.Controllers
     public class NewsController : ControllerBase
     {
         private readonly INewsApiService _newsApiService;
+        private readonly INewsDataIoService _newsDataIoService;
         private readonly INewsEnrichmentService _enrichmentService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly WorldNewsDbContext _db;
@@ -31,7 +32,8 @@ namespace WorldNewzWebAPI.Controllers
         private readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
         public NewsController(
-            INewsApiService newsApiService, 
+            INewsApiService newsApiService,
+            INewsDataIoService newsDataIoService,
             INewsEnrichmentService enrichmentService,
             IHttpClientFactory httpClientFactory,
             WorldNewsDbContext db,
@@ -40,6 +42,7 @@ namespace WorldNewzWebAPI.Controllers
             IConfiguration config)
         {
             _newsApiService = newsApiService;
+            _newsDataIoService = newsDataIoService;
             _enrichmentService = enrichmentService;
             _httpClientFactory = httpClientFactory;
             _db = db;
@@ -220,6 +223,66 @@ namespace WorldNewzWebAPI.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, new { error = $"Error parsing response: {ex.Message}" });
+            }
+        }
+
+        /// <summary>
+        /// Direct feed endpoint backed by WorldNewzs Data IO (NewsData.io v2).
+        /// </summary>
+        [HttpGet("worldnewzs-data-io")]
+        public async Task<IActionResult> GetWorldNewzsDataIo(
+            [FromQuery] string? query = null,
+            [FromQuery] string? category = "top",
+            [FromQuery] string? country = null,
+            [FromQuery] string? language = "en",
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            if (!_newsDataIoService.IsConfigured)
+            {
+                return StatusCode(503, new { error = "WorldNewzs Data IO is not configured. Set NEWSDATA_API_KEY in server environment." });
+            }
+
+            var context = new NewsQueryContext
+            {
+                Query = query,
+                Category = category,
+                Country = country,
+                Language = string.IsNullOrWhiteSpace(language) ? "en" : language,
+                Page = Math.Max(1, page),
+                PageSize = Math.Clamp(pageSize, 1, 10),
+                IsTopHeadlines = string.IsNullOrWhiteSpace(query)
+            };
+
+            var fetchResult = await _newsDataIoService.FetchNewsAsync(context);
+            if (!fetchResult.Success)
+            {
+                return StatusCode(fetchResult.StatusCode ?? 502, new
+                {
+                    error = "Failed to fetch news from WorldNewzs Data IO.",
+                    statusCode = fetchResult.StatusCode
+                });
+            }
+
+            try
+            {
+                var apiResponse = JsonSerializer.Deserialize<NewsApiResponse>(fetchResult.Body, _jsonOptions);
+                var rawArticles = apiResponse?.Articles ?? new List<Article>();
+                var enriched = await _enrichmentService.FilterDeduplicateAndEnrichAsync(rawArticles, category ?? "Discover");
+                foreach (var item in enriched) { item.FullContent = null; }
+
+                Response.Headers.CacheControl = "public, max-age=300";
+                return Ok(new
+                {
+                    status = "ok",
+                    provider = NewsDataIoService.ProviderName,
+                    totalResults = enriched.Count,
+                    articles = enriched
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Failed to process WorldNewzs Data IO feed", details = ex.Message });
             }
         }
 

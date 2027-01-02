@@ -28,7 +28,7 @@ namespace WorldNewzWebAPI.Extensions
 
             if (missingVars.Count > 0)
             {
-                Console.WriteLine($"⚠️ WARNING: Missing required environment variables: {string.Join(", ", missingVars)}. Configure NEWS_API_KEY, WORLDNEWS_API_KEY, or GNEWS_API_KEY in .env for live news feeds (database cache fallback remains active).");
+                Console.WriteLine($"⚠️ WARNING: Missing required environment variables: {string.Join(", ", missingVars)}. Configure NEWS_API_KEY, WORLDNEWS_API_KEY, NEWSDATA_API_KEY, or GNEWS_API_KEY in .env for live news feeds (database cache fallback remains active).");
             }
         }
 

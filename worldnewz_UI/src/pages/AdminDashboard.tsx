@@ -88,6 +88,7 @@ import { GscPerformancePanel } from "../components/admin/GscPerformancePanel";
 import { Ga4AudiencePanel } from "../components/admin/Ga4AudiencePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
 import { FacebookAutomationPanel } from "../components/admin/FacebookAutomationPanel";
+import { NewsDataIoPanel } from "../components/admin/NewsDataIoPanel";
 import {
   adminLogin,
   fetchAdminMe,
@@ -1275,6 +1276,15 @@ const AdminDashboard: React.FC = () => {
                 {/* 6. NEWS API MONITORING */}
                 {activeModule === "providers" && providersData && (
                   <>
+                    <NewsDataIoPanel
+                      token={adminToken}
+                      configInfo={providersData.worldNewzsDataIo}
+                      providerSnapshot={providersData.providers?.find(
+                        (p: any) => p.provider === "WorldNewzs Data IO"
+                      )}
+                      onUnauthorized={handleUnauthorized}
+                      onRefreshHealth={() => loadActiveModule(adminToken)}
+                    />
                     <Card><CardContent>
                       <Typography variant="h6" sx={{ mb: 1.5 }}>Provider Average Response Time (ms)</Typography>
                       <AdminBarChart data={providersData.providers} xKey="provider" yKey="avgLatencyMs" yLabel="Avg ms" colorIndex={1} />
@@ -1290,7 +1300,7 @@ const AdminDashboard: React.FC = () => {
                                 <Chip
                                   size="small"
                                   label={p.status}
-                                  color={p.status === "Healthy" ? "success" : p.status === "Suspended" ? "error" : p.status === "Degraded" ? "warning" : "default"}
+                                  color={p.status === "Healthy" ? "success" : p.status === "Suspended" ? "error" : p.status === "Degraded" || p.status === "Not Configured" ? "warning" : "default"}
                                 />
                               </TableCell>
                               <TableCell>{p.totalCalls}</TableCell>

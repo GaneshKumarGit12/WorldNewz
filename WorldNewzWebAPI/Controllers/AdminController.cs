@@ -474,6 +474,7 @@ namespace WorldNewzWebAPI.Controllers
                 {
                     new { key = "NEWS_API_KEY", label = "NewsAPI", group = "News APIs", configured = Has("NEWS_API_KEY") },
                     new { key = "WORLDNEWS_API_KEY", label = "WorldNewsAPI", group = "News APIs", configured = Has("WORLDNEWS_API_KEY") },
+                    new { key = "NEWSDATA_API_KEY", label = "WorldNewzs Data IO (NewsData.io)", group = "News APIs", configured = Has("NEWSDATA_API_KEY") },
                     new { key = "GNEWS_API_KEY", label = "GNews API", group = "News APIs", configured = Has("GNEWS_API_KEY") },
                     new { key = "GEMINI_API_KEY", label = "Gemini AI", group = "AI & Enrichment", configured = Has("GEMINI_API_KEY") },
                     new { key = "ADMIN_TOKEN_SECRET", label = "Persistent Token Secret", group = "Security", configured = Has("ADMIN_TOKEN_SECRET") },

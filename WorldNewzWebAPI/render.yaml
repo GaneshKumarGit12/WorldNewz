@@ -21,6 +21,8 @@ services:
         sync: true
       - key: WORLDNEWS_API_KEY
         sync: true
+      - key: NEWSDATA_API_KEY
+        sync: false
       - key: DOTNET_USE_POLLING_FILE_WATCHER
         value: "true"
       - key: DOTNET_gcServer

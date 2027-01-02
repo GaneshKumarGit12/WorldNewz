@@ -23,6 +23,7 @@ namespace WorldNewzWebAPI.Controllers
         private readonly GoogleAnalyticsService _ga;
         private readonly SeoKeywordService _seoKeywords;
         private readonly ArticleLifecycleService _lifecycle;
+        private readonly INewsDataIoService _newsDataIo;
 
         private static readonly string[] NonIndiaMarkers = { "arkansas", "nhs ", "england's", "maryland", "chicago", "california", "texas", "florida", "nyc", "new york", "london", "uk ", "garbage collector" };
 
@@ -32,7 +33,8 @@ namespace WorldNewzWebAPI.Controllers
             ApiTelemetryService telemetry,
             GoogleAnalyticsService ga,
             SeoKeywordService seoKeywords,
-            ArticleLifecycleService lifecycle)
+            ArticleLifecycleService lifecycle,
+            INewsDataIoService newsDataIo)
         {
             _db = db;
             _userDb = userDb;
@@ -40,6 +42,7 @@ namespace WorldNewzWebAPI.Controllers
             _ga = ga;
             _seoKeywords = seoKeywords;
             _lifecycle = lifecycle;
+            _newsDataIo = newsDataIo;
         }
 
         private DateTime GetCutoff(int days) =>
@@ -309,7 +312,87 @@ namespace WorldNewzWebAPI.Controllers
             return Ok(new
             {
                 telemetryStartedAtUtc = _telemetry.StartedAtUtc.ToString("o"),
+                worldNewzsDataIo = new
+                {
+                    provider = NewsDataIoService.ProviderName,
+                    endpoint = "https://newsdata.io/api/2/news",
+                    configured = _newsDataIo.IsConfigured,
+                    authMethod = "X-ACCESS-KEY header (NEWSDATA_API_KEY)"
+                },
                 providers = _telemetry.GetProviderSnapshots()
+            });
+        }
+
+        [HttpGet("newsdata-io/query")]
+        public async Task<IActionResult> QueryWorldNewzsDataIo(
+            [FromQuery] string? q = null,
+            [FromQuery] string? category = "top",
+            [FromQuery] string? country = null,
+            [FromQuery] string? language = "en",
+            [FromQuery] int size = 5,
+            [FromQuery] string? page = null)
+        {
+            var result = await _newsDataIo.QueryAsync(new NewsDataIoQueryOptions
+            {
+                Query = q,
+                Category = category,
+                Country = country,
+                Language = string.IsNullOrWhiteSpace(language) ? "en" : language,
+                Size = Math.Clamp(size, 1, 10),
+                PageCursor = page,
+                BypassCache = true
+            });
+
+            object? parsedRaw = null;
+            if (!string.IsNullOrWhiteSpace(result.RawJson))
+            {
+                try
+                {
+                    parsedRaw = System.Text.Json.JsonSerializer.Deserialize<object>(result.RawJson);
+                }
+                catch
+                {
+                    parsedRaw = result.RawJson;
+                }
+            }
+
+            if (!result.Success)
+            {
+                return StatusCode(result.StatusCode is >= 400 and <= 599 ? result.StatusCode.Value : 502, new
+                {
+                    success = false,
+                    provider = result.Provider,
+                    statusCode = result.StatusCode,
+                    latencyMs = result.LatencyMs,
+                    queryUrl = result.QueryUrl,
+                    error = result.ErrorMessage ?? "WorldNewzs Data IO query failed.",
+                    rawJson = parsedRaw
+                });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                provider = result.Provider,
+                statusCode = result.StatusCode,
+                latencyMs = result.LatencyMs,
+                queryUrl = result.QueryUrl,
+                totalResults = result.TotalResults,
+                nextPage = result.NextPage,
+                articles = result.Articles,
+                rawJson = parsedRaw
+            });
+        }
+
+        [HttpPost("newsdata-io/reset")]
+        public IActionResult ResetWorldNewzsDataIo()
+        {
+            _newsDataIo.ResetStatus();
+            return Ok(new
+            {
+                success = true,
+                provider = NewsDataIoService.ProviderName,
+                message = "WorldNewzs Data IO suspension status has been cleared."
             });
         }
 
