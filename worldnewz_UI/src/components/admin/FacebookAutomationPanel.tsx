@@ -237,17 +237,19 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
         const nameLower = String(item.pageName || "").toLowerCase();
         // Guard 1: Default Amazon affiliate pages to Skip (isActive = false, NOT saved)
         const isAmazonPage = nameLower.includes("amazon");
+        // Preserve existing routing, filters, caps, gap, and active state when refreshing a saved Page token!
+        const existing = savedSettings.find((s) => s.pageId === item.pageId);
         return {
           pageId: item.pageId,
           pageName: item.pageName,
           accessToken: item.accessToken,
           maskedToken: item.maskedToken,
-          isActive: !isAmazonPage,
+          isActive: existing ? existing.isActive : !isAmazonPage,
           category: item.category,
-          assignedCategories: "*",
-          keywordFilters: "",
-          maxPostsPerDay: 10,
-          minIntervalMinutes: 30,
+          assignedCategories: existing ? existing.assignedCategories : "*",
+          keywordFilters: existing ? existing.keywordFilters : "",
+          maxPostsPerDay: existing ? existing.maxPostsPerDay : 10,
+          minIntervalMinutes: existing ? existing.minIntervalMinutes : 30,
           isLongLivedToken: item.isLongLivedToken ?? exchanged,
           tokenExpiresAtUtc: item.tokenExpiresAtUtc ?? null,
         };
@@ -942,11 +944,23 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
                       )}
                     </TableCell>
                     <TableCell>
-                      <Chip
-                        size="small"
-                        label={log.status}
-                        color={log.status === "Posted" ? "success" : "error"}
-                      />
+                      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
+                        <Chip
+                          size="small"
+                          label={log.status}
+                          color={log.status === "Posted" ? "success" : "error"}
+                        />
+                        {log.status === "Posted" && log.facebookPostId && (
+                          <a
+                            href={`https://www.facebook.com/${log.facebookPostId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: "0.72rem", fontWeight: 600, textDecoration: "none" }}
+                          >
+                            View on FB ↗
+                          </a>
+                        )}
+                      </Box>
                     </TableCell>
                   </TableRow>
                 ))}
