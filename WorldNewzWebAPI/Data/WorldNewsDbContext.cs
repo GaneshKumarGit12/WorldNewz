@@ -27,5 +27,8 @@ namespace WorldNewzWebAPI.Data
         public DbSet<PlayGamesAchievement> PlayGamesAchievements { get; set; }
         public DbSet<PlayGamesPlayerAchievement> PlayGamesPlayerAchievements { get; set; }
         public DbSet<PlayGamesSavedGame> PlayGamesSavedGames { get; set; }
+
+        public DbSet<AutoNewsRecord> AutoNewsRecords { get; set; }
+        public DbSet<AutoNewsRunLog> AutoNewsRunLogs { get; set; }
     }
 }

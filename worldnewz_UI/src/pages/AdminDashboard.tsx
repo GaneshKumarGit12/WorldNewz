@@ -89,6 +89,7 @@ import { Ga4AudiencePanel } from "../components/admin/Ga4AudiencePanel";
 import { AdminAccountPanel } from "../components/admin/AdminAccountPanel";
 import { FacebookAutomationPanel } from "../components/admin/FacebookAutomationPanel";
 import { NewsDataIoPanel } from "../components/admin/NewsDataIoPanel";
+import { AutoNewsPanel } from "../components/admin/AutoNewsPanel";
 import {
   adminLogin,
   fetchAdminMe,
@@ -1294,6 +1295,10 @@ const AdminDashboard: React.FC = () => {
                 {/* 6. NEWS API MONITORING */}
                 {activeModule === "providers" && providersData && (
                   <>
+                    <AutoNewsPanel
+                      token={adminToken}
+                      onUnauthorized={handleUnauthorized}
+                    />
                     <NewsDataIoPanel
                       token={adminToken}
                       configInfo={providersData.worldNewzsDataIo}

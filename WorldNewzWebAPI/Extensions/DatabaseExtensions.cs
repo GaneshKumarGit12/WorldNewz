@@ -126,6 +126,131 @@ namespace WorldNewzWebAPI.Extensions
                     logger.LogError(ex, "❌ AdminAccounts initialization failed.");
                 }
 
+                // Ensure AutoNewsService audit/history tables exist on PostgreSQL and SQLite
+                try
+                {
+                    if (db.Database.ProviderName != null && db.Database.ProviderName.Contains("PostgreSQL"))
+                    {
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""AutoNewsRecords"" (
+                                ""Id"" SERIAL PRIMARY KEY,
+                                ""OriginalUrl"" VARCHAR(1024) NOT NULL,
+                                ""NormalizedUrl"" VARCHAR(1024) NOT NULL,
+                                ""Headline"" VARCHAR(500) NOT NULL,
+                                ""NormalizedHeadline"" VARCHAR(500) NOT NULL,
+                                ""HeadlineTokenSignature"" VARCHAR(600) NOT NULL DEFAULT '',
+                                ""Description"" TEXT NULL,
+                                ""Category"" VARCHAR(100) NOT NULL DEFAULT 'Discover',
+                                ""Country"" VARCHAR(16) NOT NULL DEFAULT 'us',
+                                ""SourceName"" VARCHAR(200) NOT NULL DEFAULT 'Unknown',
+                                ""SourceDomain"" VARCHAR(200) NOT NULL DEFAULT '',
+                                ""PublishedAtUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""ProcessedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL,
+                                ""ImageUrl"" VARCHAR(1024) NULL,
+                                ""NormalizedImageUrl"" VARCHAR(1024) NULL,
+                                ""ImageUrlHash"" VARCHAR(128) NULL,
+                                ""ImageContentHash"" VARCHAR(128) NULL,
+                                ""ImageAttribution"" VARCHAR(300) NULL,
+                                ""ImageIsFallback"" BOOLEAN NOT NULL DEFAULT FALSE,
+                                ""EventClusterKey"" VARCHAR(128) NULL,
+                                ""QualityScore"" DOUBLE PRECISION NOT NULL DEFAULT 0,
+                                ""Status"" VARCHAR(32) NOT NULL DEFAULT 'Accepted',
+                                ""RejectionReason"" VARCHAR(300) NULL,
+                                ""DuplicateOfUrl"" VARCHAR(1024) NULL,
+                                ""SimilarityScore"" DOUBLE PRECISION NULL,
+                                ""RunLogId"" INTEGER NULL
+                            );
+                        ", "AutoNewsRecords", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_NormalizedUrl"" ON ""AutoNewsRecords"" (""NormalizedUrl"");", "IX_AutoNewsRecords_NormalizedUrl", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_EventClusterKey"" ON ""AutoNewsRecords"" (""EventClusterKey"");", "IX_AutoNewsRecords_EventClusterKey", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_ProcessedAtUtc"" ON ""AutoNewsRecords"" (""ProcessedAtUtc"");", "IX_AutoNewsRecords_ProcessedAtUtc", logger);
+
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""AutoNewsRunLogs"" (
+                                ""Id"" SERIAL PRIMARY KEY,
+                                ""StartedAtUtc"" TIMESTAMP WITH TIME ZONE NOT NULL,
+                                ""CompletedAtUtc"" TIMESTAMP WITH TIME ZONE NULL,
+                                ""TriggerSource"" VARCHAR(32) NOT NULL DEFAULT 'Manual',
+                                ""DryRun"" BOOLEAN NOT NULL DEFAULT TRUE,
+                                ""Status"" VARCHAR(32) NOT NULL DEFAULT 'Running',
+                                ""RegionsProcessed"" INTEGER NOT NULL DEFAULT 0,
+                                ""CategoriesProcessed"" INTEGER NOT NULL DEFAULT 0,
+                                ""CollectedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""AcceptedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""DuplicateCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""ClusteredCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""RejectedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""ErrorCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""DurationMs"" BIGINT NOT NULL DEFAULT 0,
+                                ""SummaryMessage"" VARCHAR(500) NOT NULL DEFAULT '',
+                                ""ErrorDetailsJson"" TEXT NULL
+                            );
+                        ", "AutoNewsRunLogs", logger);
+                    }
+                    else if (db.Database.ProviderName != null && db.Database.ProviderName.Contains("Sqlite"))
+                    {
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""AutoNewsRecords"" (
+                                ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
+                                ""OriginalUrl"" TEXT NOT NULL,
+                                ""NormalizedUrl"" TEXT NOT NULL,
+                                ""Headline"" TEXT NOT NULL,
+                                ""NormalizedHeadline"" TEXT NOT NULL,
+                                ""HeadlineTokenSignature"" TEXT NOT NULL DEFAULT '',
+                                ""Description"" TEXT NULL,
+                                ""Category"" TEXT NOT NULL DEFAULT 'Discover',
+                                ""Country"" TEXT NOT NULL DEFAULT 'us',
+                                ""SourceName"" TEXT NOT NULL DEFAULT 'Unknown',
+                                ""SourceDomain"" TEXT NOT NULL DEFAULT '',
+                                ""PublishedAtUtc"" TEXT NULL,
+                                ""ProcessedAtUtc"" TEXT NOT NULL,
+                                ""ImageUrl"" TEXT NULL,
+                                ""NormalizedImageUrl"" TEXT NULL,
+                                ""ImageUrlHash"" TEXT NULL,
+                                ""ImageContentHash"" TEXT NULL,
+                                ""ImageAttribution"" TEXT NULL,
+                                ""ImageIsFallback"" INTEGER NOT NULL DEFAULT 0,
+                                ""EventClusterKey"" TEXT NULL,
+                                ""QualityScore"" REAL NOT NULL DEFAULT 0,
+                                ""Status"" TEXT NOT NULL DEFAULT 'Accepted',
+                                ""RejectionReason"" TEXT NULL,
+                                ""DuplicateOfUrl"" TEXT NULL,
+                                ""SimilarityScore"" REAL NULL,
+                                ""RunLogId"" INTEGER NULL
+                            );
+                        ", "AutoNewsRecords (SQLite)", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_NormalizedUrl"" ON ""AutoNewsRecords"" (""NormalizedUrl"");", "IX_AutoNewsRecords_NormalizedUrl (SQLite)", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_EventClusterKey"" ON ""AutoNewsRecords"" (""EventClusterKey"");", "IX_AutoNewsRecords_EventClusterKey (SQLite)", logger);
+                        SafeExecuteSql(db, @"CREATE INDEX IF NOT EXISTS ""IX_AutoNewsRecords_ProcessedAtUtc"" ON ""AutoNewsRecords"" (""ProcessedAtUtc"");", "IX_AutoNewsRecords_ProcessedAtUtc (SQLite)", logger);
+
+                        SafeExecuteSql(db, @"
+                            CREATE TABLE IF NOT EXISTS ""AutoNewsRunLogs"" (
+                                ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
+                                ""StartedAtUtc"" TEXT NOT NULL,
+                                ""CompletedAtUtc"" TEXT NULL,
+                                ""TriggerSource"" TEXT NOT NULL DEFAULT 'Manual',
+                                ""DryRun"" INTEGER NOT NULL DEFAULT 1,
+                                ""Status"" TEXT NOT NULL DEFAULT 'Running',
+                                ""RegionsProcessed"" INTEGER NOT NULL DEFAULT 0,
+                                ""CategoriesProcessed"" INTEGER NOT NULL DEFAULT 0,
+                                ""CollectedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""AcceptedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""DuplicateCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""ClusteredCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""RejectedCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""ErrorCount"" INTEGER NOT NULL DEFAULT 0,
+                                ""DurationMs"" INTEGER NOT NULL DEFAULT 0,
+                                ""SummaryMessage"" TEXT NOT NULL DEFAULT '',
+                                ""ErrorDetailsJson"" TEXT NULL
+                            );
+                        ", "AutoNewsRunLogs (SQLite)", logger);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "❌ AutoNews table initialization failed.");
+                }
+
                 // Verify and create tables for PostgreSQL if provider matches
                 try
                 {

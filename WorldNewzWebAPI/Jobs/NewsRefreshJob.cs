@@ -7,17 +7,27 @@ namespace WorldNewzWebAPI.Jobs
     {
         private readonly NewsService _newsService;
         private readonly INewsEnrichmentService _enrichmentService;
+        private readonly AutoNewsConfigStore _autoNewsConfig;
 
-        public NewsRefreshJob(NewsService newsService, INewsEnrichmentService enrichmentService)
+        public NewsRefreshJob(NewsService newsService, INewsEnrichmentService enrichmentService, AutoNewsConfigStore autoNewsConfig)
         {
             _newsService = newsService;
             _enrichmentService = enrichmentService;
+            _autoNewsConfig = autoNewsConfig;
         }
 
         public async Task Execute(IJobExecutionContext context)
         {
             try
             {
+                var autoCfg = _autoNewsConfig.GetSnapshot();
+                if (autoCfg.Enabled && !autoCfg.DryRunMode)
+                {
+                    // Prevent conflicting background jobs & duplicate API calls when AutoNewsService owns live sync.
+                    Console.WriteLine("[Quartz] NewsRefreshJob yielded to active AutoNewsService scheduler.");
+                    return;
+                }
+
                 Console.WriteLine($"[Quartz] Refreshing news at {DateTime.Now}");
                 var categories = new[] { "Discover", "Sports", "Money", "Weather", "Shopping", "Politics", "Local-News", "Technology", "Business", "Science-Health", "Lifestyle", "Education", "Opinion", "Trending", "Entertainment", "Food", "Travel", "Gaming", "Cartoons", "Services" };
                 foreach (var category in categories)

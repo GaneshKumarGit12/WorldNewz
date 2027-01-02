@@ -737,6 +737,117 @@ export const resetAdminProviderSuspension = (token: string, provider: string = "
     }
   );
 
+// --- AutoNewsService Admin API ---
+export interface AutoNewsConfig {
+  enabled: boolean;
+  dryRunMode: boolean;
+  refreshIntervalHours: number;
+  maxArticlesPerCycle: number;
+  maxArticlesPerCategory: number;
+  maxArticleAgeDays: number;
+  minQualityScore: number;
+  maxImageProbesPerRun: number;
+  enableImageByteHashing: boolean;
+  duplicateSimilarityThreshold: number;
+  clusterSimilarityThreshold: number;
+  retryCount: number;
+  countries: string[];
+  categories: string[];
+}
+
+export interface AutoNewsRunLog {
+  id: number;
+  startedAtUtc: string;
+  completedAtUtc?: string | null;
+  triggerSource: string;
+  dryRun: boolean;
+  status: string;
+  regionsProcessed: number;
+  categoriesProcessed: number;
+  collectedCount: number;
+  acceptedCount: number;
+  duplicateCount: number;
+  clusteredCount: number;
+  rejectedCount: number;
+  errorCount: number;
+  durationMs: number;
+  summaryMessage: string;
+  errorDetailsJson?: string | null;
+}
+
+export interface AutoNewsRecord {
+  id: number;
+  originalUrl: string;
+  headline: string;
+  category: string;
+  country: string;
+  sourceName: string;
+  sourceDomain: string;
+  publishedAtUtc?: string | null;
+  processedAtUtc: string;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  imageIsFallback: boolean;
+  eventClusterKey?: string | null;
+  qualityScore: number;
+  status: string;
+  rejectionReason?: string | null;
+  similarityScore?: number | null;
+}
+
+export interface AutoNewsStatusResponse {
+  isRunning: boolean;
+  lastRunAtUtc?: string | null;
+  nextScheduledRunAtUtc?: string | null;
+  config: AutoNewsConfig;
+  totalRecords: number;
+  totalAccepted: number;
+  totalDuplicates: number;
+  totalClustered: number;
+  totalRejected: number;
+  totalErrors: number;
+  lastRun?: AutoNewsRunLog | null;
+}
+
+export interface AutoNewsCluster {
+  eventClusterKey: string;
+  category: string;
+  leadHeadline: string;
+  bestQualityScore: number;
+  articleCount: number;
+  publisherCount: number;
+  latestProcessedAtUtc: string;
+  articles: AutoNewsRecord[];
+}
+
+export const fetchAutoNewsStatus = (token: string) =>
+  apiClient.get<AutoNewsStatusResponse>("/admin/autonews/status", adminAuthHeaders(token));
+
+export const fetchAutoNewsRuns = (token: string, limit = 15) =>
+  apiClient.get<AutoNewsRunLog[]>("/admin/autonews/runs", { ...adminAuthHeaders(token), params: { limit } });
+
+export const fetchAutoNewsRecords = (
+  token: string,
+  params?: { status?: string; category?: string; search?: string; limit?: number }
+) => apiClient.get<AutoNewsRecord[]>("/admin/autonews/records", { ...adminAuthHeaders(token), params });
+
+export const fetchAutoNewsClusters = (token: string, hours = 72) =>
+  apiClient.get<AutoNewsCluster[]>("/admin/autonews/clusters", { ...adminAuthHeaders(token), params: { hours } });
+
+export const triggerAutoNewsRun = (token: string, dryRun?: boolean) =>
+  apiClient.post<AutoNewsRunLog>(
+    "/admin/autonews/run",
+    {},
+    { ...adminAuthHeaders(token), params: dryRun !== undefined ? { dryRun } : {} }
+  );
+
+export const updateAutoNewsConfig = (token: string, config: AutoNewsConfig) =>
+  apiClient.put<{ success: boolean; config: AutoNewsConfig; message: string }>(
+    "/admin/autonews/config",
+    config,
+    adminAuthHeaders(token)
+  );
+
 export const deleteQuizHistory = (id: number, token: string) =>
   apiClient.delete(`/admin/quiz-history/${id}`, adminAuthHeaders(token));
 

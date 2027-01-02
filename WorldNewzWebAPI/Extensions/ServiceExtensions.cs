@@ -179,6 +179,8 @@ namespace WorldNewzWebAPI.Extensions
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IGoogleSearchService, GoogleSearchService>();
             services.AddScoped<IPlayGamesService, PlayGamesService>();
+            services.AddScoped<IImageHasher, ManagedImageHasher>();
+            services.AddScoped<IAutoNewsService, AutoNewsService>();
 
             // Singletons
             services.AddSingleton<IFacebookPostQueue, FacebookPostQueue>();
@@ -186,6 +188,7 @@ namespace WorldNewzWebAPI.Extensions
             services.AddSingleton<ApiTelemetryService>();
             services.AddSingleton<AdminAuthService>();
             services.AddSingleton<GoogleAnalyticsService>();
+            services.AddSingleton<AutoNewsConfigStore>();
 
             // Hosted Services
             services.AddHostedService<FacebookWorkerService>();
@@ -313,6 +316,14 @@ namespace WorldNewzWebAPI.Extensions
                     .WithIdentity("FacebookAutoPostJob-trigger")
                     .StartAt(DateBuilder.FutureDate(2, IntervalUnit.Minute))
                     .WithSimpleSchedule(x => x.WithIntervalInMinutes(10).RepeatForever()));
+
+                var autoNewsJobKey = new JobKey("AutoNewsJob");
+                q.AddJob<AutoNewsJob>(opts => opts.WithIdentity(autoNewsJobKey));
+                q.AddTrigger(opts => opts
+                    .ForJob(autoNewsJobKey)
+                    .WithIdentity("AutoNewsJob-trigger")
+                    .StartAt(DateBuilder.FutureDate(5, IntervalUnit.Minute))
+                    .WithSimpleSchedule(x => x.WithIntervalInMinutes(30).RepeatForever()));
             });
 
             services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
