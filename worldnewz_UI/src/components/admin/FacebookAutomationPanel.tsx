@@ -862,37 +862,76 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
       </Grid>
 
       {/* Recent Post Logs */}
-      <Paper elevation={1} sx={{ p: 2.5, borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
-          Recent Automated Post Logs ({postLogs.length})
-        </Typography>
-        {postLogs.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No automated or test posts recorded yet.
+      <Paper
+        id="fb-recent-post-logs-panel"
+        elevation={1}
+        sx={{ p: 2.5, borderRadius: 2, border: "1px solid", borderColor: "divider" }}
+      >
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1.5 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, textTransform: "none" }}>
+            Recent Automated Post Logs ({postLogs.length})
           </Typography>
+          {postLogs.length > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              Scroll inside table to inspect older entries
+            </Typography>
+          )}
+        </Box>
+        {postLogs.length === 0 ? (
+          <Box
+            sx={{
+              minHeight: 200,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              border: "1px dashed",
+              borderColor: "divider",
+              borderRadius: 1.5,
+            }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              No automated or test posts recorded yet.
+            </Typography>
+          </Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <TableContainer
+            sx={{
+              minHeight: 280,
+              maxHeight: 420,
+              overflow: "auto",
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1.5,
+              "&::-webkit-scrollbar": { width: 6, height: 6 },
+              "&::-webkit-scrollbar-track": { bgcolor: "transparent" },
+              "&::-webkit-scrollbar-thumb": {
+                bgcolor: "divider",
+                borderRadius: 3,
+                "&:hover": { bgcolor: "text.disabled" },
+              },
+            }}
+          >
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell>Time</TableCell>
-                  <TableCell>Page</TableCell>
-                  <TableCell>Category</TableCell>
-                  <TableCell>Article &amp; Shared Link</TableCell>
-                  <TableCell>Status</TableCell>
+                  <TableCell sx={{ bgcolor: "background.paper", zIndex: 2 }}>Time</TableCell>
+                  <TableCell sx={{ bgcolor: "background.paper", zIndex: 2 }}>Page</TableCell>
+                  <TableCell sx={{ bgcolor: "background.paper", zIndex: 2 }}>Category</TableCell>
+                  <TableCell sx={{ bgcolor: "background.paper", zIndex: 2 }}>Article &amp; Shared Link</TableCell>
+                  <TableCell sx={{ bgcolor: "background.paper", zIndex: 2 }}>Status</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {postLogs.map((log) => (
-                  <TableRow key={log.id}>
+                  <TableRow key={log.id} hover>
                     <TableCell sx={{ whiteSpace: "nowrap", fontSize: "0.78rem" }}>
                       {formatUtcDate(log.postedAtUtc)}
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>{log.pageName}</TableCell>
+                    <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>{log.pageName}</TableCell>
                     <TableCell>
                       <Chip size="small" label={log.category} variant="outlined" />
                     </TableCell>
-                    <TableCell sx={{ maxWidth: 360 }}>
+                    <TableCell sx={{ maxWidth: 420 }}>
                       <a href={log.sharedLink} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, textDecoration: "none" }}>
                         {log.articleTitle}
                       </a>
