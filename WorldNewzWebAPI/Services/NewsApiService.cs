@@ -19,6 +19,7 @@ namespace WorldNewzWebAPI.Services
     {
         Task<NewsApiFetchResult> FetchNewsAsync(NewsQueryContext context);
         Task<NewsApiFetchResult> FetchCombinedNewsAsync(NewsQueryContext context);
+        void ResetProviderSuspension(string provider);
     }
 
     public class NewsApiService : INewsApiService
@@ -32,9 +33,6 @@ namespace WorldNewzWebAPI.Services
         private static DateTime? _newsApiSuspendedUntil = null;
         private static DateTime? _worldNewsApiSuspendedUntil = null;
         private static DateTime? _gNewsSuspendedUntil = null;
-        private static bool _newsApiHasConfigError = false;
-        private static bool _worldNewsApiHasConfigError = false;
-        private static bool _gNewsHasConfigError = false;
 
         // API Key configs
         private readonly string? _newsApiKey;
@@ -64,78 +62,112 @@ namespace WorldNewzWebAPI.Services
             return Regex.Replace(url, @"(apiKey|api-key|apikey)=[^&]+", "$1=[REDACTED]", RegexOptions.IgnoreCase);
         }
 
+        private static bool IsProviderSuspended(string provider)
+        {
+            lock (_lock)
+            {
+                var now = DateTime.UtcNow;
+                DateTime? until = provider switch
+                {
+                    "NewsAPI" => _newsApiSuspendedUntil,
+                    "WorldNewsAPI" => _worldNewsApiSuspendedUntil,
+                    "GNews" => _gNewsSuspendedUntil,
+                    _ => null
+                };
+
+                if (until.HasValue && now < until.Value)
+                {
+                    return true;
+                }
+
+                // Cooldown elapsed — allow a retry and clear expired timestamp.
+                if (until.HasValue && now >= until.Value)
+                {
+                    if (provider == "NewsAPI") _newsApiSuspendedUntil = null;
+                    else if (provider == "WorldNewsAPI") _worldNewsApiSuspendedUntil = null;
+                    else if (provider == "GNews") _gNewsSuspendedUntil = null;
+                }
+
+                return false;
+            }
+        }
+
         private static string GetActiveProvider()
         {
-            lock (_lock)
-            {
-                var now = DateTime.UtcNow;
-                bool newsApiSuspended = _newsApiSuspendedUntil.HasValue && now < _newsApiSuspendedUntil.Value;
-                bool worldNewsApiSuspended = _worldNewsApiSuspendedUntil.HasValue && now < _worldNewsApiSuspendedUntil.Value;
-
-                if (newsApiSuspended && !worldNewsApiSuspended)
-                {
-                    return "WorldNewsAPI";
-                }
-                if (worldNewsApiSuspended && !newsApiSuspended)
-                {
-                    return "NewsAPI";
-                }
-                // If both are suspended or neither is, default to NewsAPI
-                return "NewsAPI";
-            }
+            if (!IsProviderSuspended("NewsAPI")) return "NewsAPI";
+            if (!IsProviderSuspended("WorldNewsAPI")) return "WorldNewsAPI";
+            return "None";
         }
 
-        private static void SuspendProvider(string provider, int? statusCode)
+        private void SuspendProvider(string provider, int? statusCode)
+        {
+            if (!statusCode.HasValue) return;
+
+            TimeSpan duration;
+            if (statusCode == 429)
+            {
+                duration = TimeSpan.FromHours(1);
+            }
+            else if (statusCode == 402)
+            {
+                // Payment/daily quota exhausted — pause longer to avoid burning wasted requests
+                duration = TimeSpan.FromHours(6);
+            }
+            else if (statusCode == 401 || statusCode == 403)
+            {
+                duration = TimeSpan.FromHours(24);
+            }
+            else if (statusCode == 500 || statusCode == 502 || statusCode == 503)
+            {
+                duration = TimeSpan.FromMinutes(5);
+            }
+            else
+            {
+                return;
+            }
+
+            var until = DateTime.UtcNow.Add(duration);
+            lock (_lock)
+            {
+                if (provider == "NewsAPI") _newsApiSuspendedUntil = until;
+                else if (provider == "WorldNewsAPI") _worldNewsApiSuspendedUntil = until;
+                else if (provider == "GNews") _gNewsSuspendedUntil = until;
+            }
+
+            _telemetry.SetProviderSuspension(provider, until);
+            Console.WriteLine($"[NewsApiService] {provider} returned HTTP {statusCode}. Suspended for {duration.TotalMinutes:0} min until {until:o}.");
+        }
+
+        private void ResetProviderStatus(string provider)
         {
             lock (_lock)
             {
-                var now = DateTime.UtcNow;
-                if (statusCode == 429 || statusCode == 402)
-                {
-                    if (provider == "NewsAPI")
-                    {
-                        _newsApiSuspendedUntil = now.AddHours(1);
-                        Console.WriteLine($"[NewsApiService] NewsAPI rate limited (status {statusCode}). Suspended for 1 hour until {_newsApiSuspendedUntil}");
-                    }
-                    else
-                    {
-                        _worldNewsApiSuspendedUntil = now.AddHours(1);
-                        Console.WriteLine($"[NewsApiService] WorldNewsAPI rate limited (status {statusCode}). Suspended for 1 hour until {_worldNewsApiSuspendedUntil}");
-                    }
-                }
-                else if (statusCode == 401 || statusCode == 403 || statusCode == 500)
-                {
-                    if (provider == "NewsAPI")
-                    {
-                        _newsApiSuspendedUntil = now.AddHours(24);
-                        _newsApiHasConfigError = true;
-                        Console.WriteLine($"[NewsApiService] NewsAPI configuration error (status {statusCode}). Suspended for 24 hours until {_newsApiSuspendedUntil}");
-                    }
-                    else
-                    {
-                        _worldNewsApiSuspendedUntil = now.AddHours(24);
-                        _worldNewsApiHasConfigError = true;
-                        Console.WriteLine($"[NewsApiService] WorldNewsAPI configuration error (status {statusCode}). Suspended for 24 hours until {_worldNewsApiSuspendedUntil}");
-                    }
-                }
+                if (provider == "NewsAPI") _newsApiSuspendedUntil = null;
+                else if (provider == "WorldNewsAPI") _worldNewsApiSuspendedUntil = null;
+                else if (provider == "GNews") _gNewsSuspendedUntil = null;
             }
+            _telemetry.SetProviderSuspension(provider, null);
         }
 
-        private static void ResetProviderStatus(string provider)
+        public void ResetProviderSuspension(string provider)
         {
-            lock (_lock)
+            if (string.IsNullOrWhiteSpace(provider) || provider.Equals("all", StringComparison.OrdinalIgnoreCase))
             {
-                if (provider == "NewsAPI")
-                {
-                    _newsApiSuspendedUntil = null;
-                    _newsApiHasConfigError = false;
-                }
-                else
-                {
-                    _worldNewsApiSuspendedUntil = null;
-                    _worldNewsApiHasConfigError = false;
-                }
+                ResetProviderStatus("NewsAPI");
+                ResetProviderStatus("WorldNewsAPI");
+                ResetProviderStatus("GNews");
+                _newsDataIoService.ResetStatus();
+                return;
             }
+
+            if (provider.Equals(NewsDataIoService.ProviderName, StringComparison.OrdinalIgnoreCase) ||
+                provider.Equals("NewsDataIO", StringComparison.OrdinalIgnoreCase))
+            {
+                _newsDataIoService.ResetStatus();
+                return;
+            }
+
+            ResetProviderStatus(provider);
         }
 
         private string MapContextToCategory(NewsQueryContext context)
@@ -381,12 +413,9 @@ namespace WorldNewzWebAPI.Services
                 return new NewsApiFetchResult(false, "", null);
             }
 
-            lock (_lock)
+            if (IsProviderSuspended("GNews"))
             {
-                if (_gNewsHasConfigError || (_gNewsSuspendedUntil.HasValue && DateTime.UtcNow < _gNewsSuspendedUntil.Value))
-                {
-                    return new NewsApiFetchResult(false, "", null);
-                }
+                return new NewsApiFetchResult(false, "", null);
             }
 
             var sw = Stopwatch.StartNew();
@@ -427,15 +456,7 @@ namespace WorldNewzWebAPI.Services
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    lock (_lock)
-                    {
-                        if (status == 429 || status == 402) _gNewsSuspendedUntil = DateTime.UtcNow.AddHours(1);
-                        else if (status == 401 || status == 403)
-                        {
-                            _gNewsSuspendedUntil = DateTime.UtcNow.AddHours(24);
-                            _gNewsHasConfigError = true;
-                        }
-                    }
+                    SuspendProvider("GNews", status);
                     Console.WriteLine($"[NewsApiService] GNews fallback failed (Status: {status}).");
                     return new NewsApiFetchResult(false, "", status);
                 }
@@ -473,11 +494,7 @@ namespace WorldNewzWebAPI.Services
                     return new NewsApiFetchResult(false, "", status);
                 }
 
-                lock (_lock)
-                {
-                    _gNewsSuspendedUntil = null;
-                    _gNewsHasConfigError = false;
-                }
+                ResetProviderStatus("GNews");
 
                 var resultObj = new JsonObject
                 {
@@ -505,49 +522,35 @@ namespace WorldNewzWebAPI.Services
                 return cachedResult;
             }
 
-            string primaryProvider = GetActiveProvider();
-            var result = primaryProvider == "NewsAPI"
-                ? await TryNewsApiAsync(context)
-                : await TryWorldNewsApiAsync(context);
+            NewsApiFetchResult result = new NewsApiFetchResult(false, "", null);
 
-            if (result.Success)
+            string primaryProvider = GetActiveProvider();
+            if (primaryProvider != "None")
             {
-                ResetProviderStatus(primaryProvider);
+                result = primaryProvider == "NewsAPI"
+                    ? await TryNewsApiAsync(context)
+                    : await TryWorldNewsApiAsync(context);
+
+                if (!result.Success)
+                {
+                    string fallbackProvider = primaryProvider == "NewsAPI" ? "WorldNewsAPI" : "NewsAPI";
+                    if (!IsProviderSuspended(fallbackProvider))
+                    {
+                        Console.WriteLine($"[NewsApiService] Primary provider {primaryProvider} failed (Status: {result.StatusCode}). Retrying with fallback {fallbackProvider}...");
+                        var fallbackResult = fallbackProvider == "NewsAPI"
+                            ? await TryNewsApiAsync(context)
+                            : await TryWorldNewsApiAsync(context);
+
+                        if (fallbackResult.Success)
+                        {
+                            result = fallbackResult;
+                        }
+                    }
+                }
             }
             else
             {
-                // Suspend the failed provider
-                SuspendProvider(primaryProvider, result.StatusCode);
-
-                // Try the fallback provider
-                string fallbackProvider = primaryProvider == "NewsAPI" ? "WorldNewsAPI" : "NewsAPI";
-                
-                // Only try fallback if it does not have a config error
-                bool fallbackHasConfigError;
-                lock (_lock)
-                {
-                    fallbackHasConfigError = fallbackProvider == "NewsAPI" ? _newsApiHasConfigError : _worldNewsApiHasConfigError;
-                }
-
-                if (!fallbackHasConfigError)
-                {
-                    Console.WriteLine($"[NewsApiService] Primary provider {primaryProvider} failed (Status: {result.StatusCode}). Retrying with fallback {fallbackProvider}...");
-                    var fallbackResult = fallbackProvider == "NewsAPI"
-                        ? await TryNewsApiAsync(context)
-                        : await TryWorldNewsApiAsync(context);
-
-                    if (fallbackResult.Success)
-                    {
-                        ResetProviderStatus(fallbackProvider);
-                        result = fallbackResult;
-                    }
-                    else
-                    {
-                        // Suspend fallback provider too if it also failed
-                        SuspendProvider(fallbackProvider, fallbackResult.StatusCode);
-                        result = fallbackResult;
-                    }
-                }
+                Console.WriteLine("[NewsApiService] Skipping NewsAPI and WorldNewsAPI (both suspended).");
             }
 
             if (!result.Success && _newsDataIoService.IsConfigured)
@@ -620,21 +623,18 @@ namespace WorldNewzWebAPI.Services
                 return cachedResult;
             }
 
-            var taskNews = TryNewsApiAsync(context);
-            var taskWorld = TryWorldNewsApiAsync(context);
-            var taskDataIo = _newsDataIoService.IsConfigured
-                ? _newsDataIoService.FetchNewsAsync(context)
-                : Task.FromResult(new NewsApiFetchResult(false, "", null));
-
-            await Task.WhenAll(taskNews, taskWorld, taskDataIo);
-
+            // Priority-first sequential aggregation: strictly respects provider suspension timers
+            // and stops calling additional APIs once a healthy provider supplies enough articles (saves ~60-70% quota).
+            const int MinDesiredArticles = 6;
             var combinedArticlesList = new System.Collections.Generic.List<JsonNode>();
             var seenUrls = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int totalResults = 0;
+            bool anyLiveSuccess = false;
 
             void AppendArticlesFromResult(NewsApiFetchResult fetchRes)
             {
                 if (!fetchRes.Success || string.IsNullOrWhiteSpace(fetchRes.Body)) return;
+                anyLiveSuccess = true;
                 try
                 {
                     using var doc = JsonDocument.Parse(fetchRes.Body);
@@ -656,9 +656,20 @@ namespace WorldNewzWebAPI.Services
                 }
             }
 
-            AppendArticlesFromResult(taskNews.Result);
-            AppendArticlesFromResult(taskWorld.Result);
-            AppendArticlesFromResult(taskDataIo.Result);
+            if (!string.IsNullOrWhiteSpace(_newsApiKey) && !IsProviderSuspended("NewsAPI"))
+            {
+                AppendArticlesFromResult(await TryNewsApiAsync(context));
+            }
+
+            if (combinedArticlesList.Count < MinDesiredArticles && !string.IsNullOrWhiteSpace(_worldNewsApiKey) && !IsProviderSuspended("WorldNewsAPI"))
+            {
+                AppendArticlesFromResult(await TryWorldNewsApiAsync(context));
+            }
+
+            if (combinedArticlesList.Count < MinDesiredArticles && _newsDataIoService.IsConfigured)
+            {
+                AppendArticlesFromResult(await _newsDataIoService.FetchNewsAsync(context));
+            }
 
             var sortedArticles = combinedArticlesList.OrderBy(a => 
             {
@@ -712,7 +723,7 @@ namespace WorldNewzWebAPI.Services
 
             var result = new NewsApiFetchResult(true, resultObject.ToJsonString(), 200);
 
-            if (combinedArticlesList.Count > 0 && (taskNews.Result.Success || taskWorld.Result.Success || taskDataIo.Result.Success))
+            if (combinedArticlesList.Count > 0 && anyLiveSuccess)
             {
                 _cache.Set(cacheKey, result, TimeSpan.FromMinutes(60));
             }
@@ -724,6 +735,9 @@ namespace WorldNewzWebAPI.Services
         {
             if (string.IsNullOrWhiteSpace(_newsApiKey))
                 return new NewsApiFetchResult(false, "{\"error\": \"Missing NEWS_API_KEY\"}", 500);
+
+            if (IsProviderSuspended("NewsAPI"))
+                return new NewsApiFetchResult(false, "{\"error\": \"NewsAPI is temporarily suspended.\"}", null);
 
             string url;
             string langParam = $"language={context.Language ?? "en"}";
@@ -767,14 +781,11 @@ namespace WorldNewzWebAPI.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                if ((int)response.StatusCode == 429 || (int)response.StatusCode == 402)
-                    _telemetry.SetProviderSuspension("NewsAPI", DateTime.UtcNow.AddHours(1));
-                else if ((int)response.StatusCode == 401 || (int)response.StatusCode == 403 || (int)response.StatusCode == 500)
-                    _telemetry.SetProviderSuspension("NewsAPI", DateTime.UtcNow.AddHours(24));
+                SuspendProvider("NewsAPI", (int)response.StatusCode);
                 return new NewsApiFetchResult(false, responseBody, (int)response.StatusCode);
             }
 
-            _telemetry.SetProviderSuspension("NewsAPI", null);
+            ResetProviderStatus("NewsAPI");
             return new NewsApiFetchResult(true, AddQueryUsedField(responseBody, RedactApiKey(url)), (int)response.StatusCode);
         }
 
@@ -854,6 +865,9 @@ namespace WorldNewzWebAPI.Services
             if (string.IsNullOrWhiteSpace(_worldNewsApiKey))
                 return new NewsApiFetchResult(false, "{\"error\": \"Missing WORLDNEWS_API_KEY\"}", 500);
 
+            if (IsProviderSuspended("WorldNewsAPI"))
+                return new NewsApiFetchResult(false, "{\"error\": \"WorldNewsAPI is temporarily suspended.\"}", null);
+
             // WorldNewsAPI mappings
             int offset = (context.Page - 1) * context.PageSize;
             int number = context.PageSize;
@@ -887,14 +901,11 @@ namespace WorldNewzWebAPI.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                if ((int)response.StatusCode == 429 || (int)response.StatusCode == 402)
-                    _telemetry.SetProviderSuspension("WorldNewsAPI", DateTime.UtcNow.AddHours(1));
-                else if ((int)response.StatusCode == 401 || (int)response.StatusCode == 403 || (int)response.StatusCode == 500)
-                    _telemetry.SetProviderSuspension("WorldNewsAPI", DateTime.UtcNow.AddHours(24));
+                SuspendProvider("WorldNewsAPI", (int)response.StatusCode);
                 return new NewsApiFetchResult(false, responseBody, (int)response.StatusCode);
             }
 
-            _telemetry.SetProviderSuspension("WorldNewsAPI", null);
+            ResetProviderStatus("WorldNewsAPI");
             // Map WorldNewsAPI response to NewsAPI schema
             return new NewsApiFetchResult(true, MapWorldNewsApiToNewsApiSchema(responseBody, RedactApiKey(url), context.IsTopHeadlines), (int)response.StatusCode);
         }

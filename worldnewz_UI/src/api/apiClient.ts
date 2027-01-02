@@ -727,6 +727,16 @@ export const resetAdminNewsDataIo = (token: string) =>
     adminAuthHeaders(token)
   );
 
+export const resetAdminProviderSuspension = (token: string, provider: string = "all") =>
+  apiClient.post<{ success: boolean; provider: string; message: string }>(
+    "/admin/analytics/providers/reset",
+    {},
+    {
+      ...adminAuthHeaders(token),
+      params: { provider },
+    }
+  );
+
 export const deleteQuizHistory = (id: number, token: string) =>
   apiClient.delete(`/admin/quiz-history/${id}`, adminAuthHeaders(token));
 

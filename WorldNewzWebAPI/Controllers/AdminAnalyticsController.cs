@@ -24,6 +24,7 @@ namespace WorldNewzWebAPI.Controllers
         private readonly SeoKeywordService _seoKeywords;
         private readonly ArticleLifecycleService _lifecycle;
         private readonly INewsDataIoService _newsDataIo;
+        private readonly INewsApiService _newsApiService;
 
         private static readonly string[] NonIndiaMarkers = { "arkansas", "nhs ", "england's", "maryland", "chicago", "california", "texas", "florida", "nyc", "new york", "london", "uk ", "garbage collector" };
 
@@ -34,7 +35,8 @@ namespace WorldNewzWebAPI.Controllers
             GoogleAnalyticsService ga,
             SeoKeywordService seoKeywords,
             ArticleLifecycleService lifecycle,
-            INewsDataIoService newsDataIo)
+            INewsDataIoService newsDataIo,
+            INewsApiService newsApiService)
         {
             _db = db;
             _userDb = userDb;
@@ -43,6 +45,7 @@ namespace WorldNewzWebAPI.Controllers
             _seoKeywords = seoKeywords;
             _lifecycle = lifecycle;
             _newsDataIo = newsDataIo;
+            _newsApiService = newsApiService;
         }
 
         private DateTime GetCutoff(int days) =>
@@ -393,6 +396,21 @@ namespace WorldNewzWebAPI.Controllers
                 success = true,
                 provider = NewsDataIoService.ProviderName,
                 message = "WorldNewzs Data IO suspension status has been cleared."
+            });
+        }
+
+        [HttpPost("providers/reset")]
+        public IActionResult ResetProviderSuspension([FromQuery] string provider = "all")
+        {
+            _newsApiService.ResetProviderSuspension(provider);
+            var label = string.IsNullOrWhiteSpace(provider) || provider.Equals("all", StringComparison.OrdinalIgnoreCase)
+                ? "All providers"
+                : provider;
+            return Ok(new
+            {
+                success = true,
+                provider = label,
+                message = $"{label} suspension cleared. Next request will retry the provider."
             });
         }
 

@@ -111,6 +111,7 @@ import {
   triggerAdminPreEnrich,
   triggerAdminRefreshSeoKeywords,
   triggerAdminArticleLifecycle,
+  resetAdminProviderSuspension,
 } from "../api/apiClient";
 import type {
   DbStorageResponse,
@@ -515,6 +516,23 @@ const AdminDashboard: React.FC = () => {
       }
     } finally {
       setLifecycleBusy(false);
+    }
+  };
+
+  const handleResetProvider = async (provider: string) => {
+    if (!adminToken) return;
+    setActionBusy(`reset-${provider}`);
+    try {
+      const res = await resetAdminProviderSuspension(adminToken, provider);
+      showToast(res.data.message || `${provider} reset.`, "success");
+      const provRes = await fetchAdminAnalytics("news-api-health", adminToken);
+      setProvidersData(provRes.data);
+    } catch (err: any) {
+      if (!handleUnauthorized(err)) {
+        showToast(err.response?.data?.error || "Failed to reset provider.", "error");
+      }
+    } finally {
+      setActionBusy(null);
     }
   };
 
@@ -1290,8 +1308,25 @@ const AdminDashboard: React.FC = () => {
                       <AdminBarChart data={providersData.providers} xKey="provider" yKey="avgLatencyMs" yLabel="Avg ms" colorIndex={1} />
                     </CardContent></Card>
                     <Card><CardContent>
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+                        <Box>
+                          <Typography variant="h6">Provider Health & Circuit Breaker</Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            Auto-cooldown skips suspended APIs with 0 wasted calls — HTTP 429: 1h · 402: 6h · 401/403: 24h · 5xx: 5m.
+                          </Typography>
+                        </Box>
+                        <Button
+                          id="admin-providers-reset-all-btn"
+                          size="small"
+                          variant="outlined"
+                          disabled={actionBusy === "reset-all"}
+                          onClick={() => handleResetProvider("all")}
+                        >
+                          {actionBusy === "reset-all" ? "Resetting..." : "Reset All Suspensions"}
+                        </Button>
+                      </Box>
                       <TableContainer><Table size="small">
-                        <TableHead><TableRow><TableCell>Provider</TableCell><TableCell>Status</TableCell><TableCell>Calls</TableCell><TableCell>Success</TableCell><TableCell>Errors</TableCell><TableCell>Avg ms</TableCell><TableCell>Last Status</TableCell></TableRow></TableHead>
+                        <TableHead><TableRow><TableCell>Provider</TableCell><TableCell>Status</TableCell><TableCell>Calls</TableCell><TableCell>Success</TableCell><TableCell>Errors</TableCell><TableCell>Avg ms</TableCell><TableCell>Last Status</TableCell><TableCell>Suspended Until</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
                         <TableBody>
                           {providersData.providers.map((p: any) => (
                             <TableRow key={p.provider}>
@@ -1308,6 +1343,22 @@ const AdminDashboard: React.FC = () => {
                               <TableCell>{p.errorCount}</TableCell>
                               <TableCell>{p.avgLatencyMs}</TableCell>
                               <TableCell>{p.lastStatusCode ?? "—"}</TableCell>
+                              <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                {p.suspendedUntilUtc ? formatDateTime(p.suspendedUntilUtc) : "—"}
+                              </TableCell>
+                              <TableCell align="right">
+                                {p.status === "Suspended" ? (
+                                  <Button
+                                    id={`admin-reset-provider-${String(p.provider).toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+                                    size="small"
+                                    variant="text"
+                                    disabled={actionBusy === `reset-${p.provider}`}
+                                    onClick={() => handleResetProvider(p.provider)}
+                                  >
+                                    {actionBusy === `reset-${p.provider}` ? "..." : "Reset"}
+                                  </Button>
+                                ) : "—"}
+                              </TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
