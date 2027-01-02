@@ -802,6 +802,8 @@ export interface AutoNewsStatusResponse {
   config: AutoNewsConfig;
   totalRecords: number;
   totalAccepted: number;
+  liveAccepted: number;
+  dryRunRunsCount: number;
   totalDuplicates: number;
   totalClustered: number;
   totalRejected: number;
@@ -845,6 +847,12 @@ export const updateAutoNewsConfig = (token: string, config: AutoNewsConfig) =>
   apiClient.put<{ success: boolean; config: AutoNewsConfig; message: string }>(
     "/admin/autonews/config",
     config,
+    adminAuthHeaders(token)
+  );
+
+export const clearAutoNewsDryRunHistory = (token: string) =>
+  apiClient.delete<{ success: boolean; deletedRuns: number; deletedRecords: number; message: string }>(
+    "/admin/autonews/dry-run-history",
     adminAuthHeaders(token)
   );
 

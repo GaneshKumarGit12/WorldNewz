@@ -79,7 +79,7 @@ export function getAdminTheme(mode: "light" | "dark"): Theme {
       fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       h4: { fontWeight: 800, letterSpacing: "-0.02em" },
       h5: { fontWeight: 700, letterSpacing: "-0.01em" },
-      h6: { fontWeight: 700 },
+      h6: { fontWeight: 700, textTransform: "none" },
     },
     shape: {
       borderRadius: 10,

@@ -53,6 +53,21 @@ namespace WorldNewzWebAPI.Controllers
             return Ok(log);
         }
 
+        [HttpDelete("dry-run-history")]
+        public async Task<IActionResult> ClearDryRunHistory()
+        {
+            var (deletedRuns, deletedRecords) = await _autoNewsService.ClearDryRunHistoryAsync();
+            return Ok(new
+            {
+                success = true,
+                deletedRuns,
+                deletedRecords,
+                message = deletedRuns > 0
+                    ? $"Cleared {deletedRuns} dry-run log(s) and {deletedRecords} preview record(s)."
+                    : "No dry-run history found to clear."
+            });
+        }
+
         [HttpPut("config")]
         public IActionResult UpdateConfig([FromBody] AutoNewsConfig config)
         {

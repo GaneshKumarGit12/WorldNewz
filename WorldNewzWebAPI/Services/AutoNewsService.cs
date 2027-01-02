@@ -25,6 +25,8 @@ namespace WorldNewzWebAPI.Services
         public AutoNewsConfig Config { get; init; } = new();
         public int TotalRecords { get; init; }
         public int TotalAccepted { get; init; }
+        public int LiveAccepted { get; init; }
+        public int DryRunRunsCount { get; init; }
         public int TotalDuplicates { get; init; }
         public int TotalClustered { get; init; }
         public int TotalRejected { get; init; }
@@ -270,6 +272,7 @@ namespace WorldNewzWebAPI.Services
         Task<List<AutoNewsRunLog>> GetRecentRunsAsync(int limit = 20);
         Task<List<AutoNewsRecord>> GetRecordsAsync(string? status = null, string? category = null, string? search = null, int limit = 50);
         Task<List<AutoNewsClusterDto>> GetEventClustersAsync(int hours = 72, int limit = 25);
+        Task<(int DeletedRuns, int DeletedRecords)> ClearDryRunHistoryAsync();
         AutoNewsConfig UpdateConfig(AutoNewsConfig config);
     }
 
@@ -334,6 +337,22 @@ namespace WorldNewzWebAPI.Services
         }
 
         public bool IsRunInProgress => _runLock.CurrentCount == 0;
+
+        public async Task<(int DeletedRuns, int DeletedRecords)> ClearDryRunHistoryAsync()
+        {
+            var dryRuns = await _db.AutoNewsRunLogs.Where(r => r.DryRun).ToListAsync();
+            if (dryRuns.Count == 0) return (0, 0);
+
+            var dryRunIds = dryRuns.Select(r => r.Id).ToList();
+            var dryRecords = await _db.AutoNewsRecords
+                .Where(r => r.RunLogId.HasValue && dryRunIds.Contains(r.RunLogId.Value))
+                .ToListAsync();
+
+            _db.AutoNewsRecords.RemoveRange(dryRecords);
+            _db.AutoNewsRunLogs.RemoveRange(dryRuns);
+            await _db.SaveChangesAsync();
+            return (dryRuns.Count, dryRecords.Count);
+        }
 
         public AutoNewsConfig UpdateConfig(AutoNewsConfig config) => _configStore.Update(config);
 
@@ -1018,6 +1037,15 @@ namespace WorldNewzWebAPI.Services
             var lastRun = await _db.AutoNewsRunLogs.AsNoTracking().OrderByDescending(r => r.StartedAtUtc).FirstOrDefaultAsync();
             var totalErrors = await _db.AutoNewsRunLogs.SumAsync(r => (int?)r.ErrorCount) ?? 0;
 
+            var dryRunIds = await _db.AutoNewsRunLogs
+                .AsNoTracking()
+                .Where(r => r.DryRun)
+                .Select(r => r.Id)
+                .ToListAsync();
+            var liveAccepted = await _db.AutoNewsRecords
+                .AsNoTracking()
+                .CountAsync(r => r.Status == "Accepted" && (!r.RunLogId.HasValue || !dryRunIds.Contains(r.RunLogId.Value)));
+
             var lastRunTime = _configStore.LastRunAtUtc ?? lastRun?.CompletedAtUtc ?? lastRun?.StartedAtUtc;
             DateTime? nextRun = config.Enabled && lastRunTime.HasValue
                 ? lastRunTime.Value.AddHours(config.RefreshIntervalHours)
@@ -1033,6 +1061,8 @@ namespace WorldNewzWebAPI.Services
                 Config = config,
                 TotalRecords = totalRecords,
                 TotalAccepted = totalAccepted,
+                LiveAccepted = liveAccepted,
+                DryRunRunsCount = dryRunIds.Count,
                 TotalDuplicates = totalDuplicates,
                 TotalClustered = totalClustered,
                 TotalRejected = totalRejected,

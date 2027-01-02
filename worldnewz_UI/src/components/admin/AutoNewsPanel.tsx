@@ -30,7 +30,9 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SaveIcon from "@mui/icons-material/Save";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import {
+  clearAutoNewsDryRunHistory,
   fetchAutoNewsClusters,
   fetchAutoNewsRecords,
   fetchAutoNewsRuns,
@@ -66,6 +68,7 @@ export const AutoNewsPanel: React.FC<AutoNewsPanelProps> = ({ token, onUnauthori
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [clearingDryRun, setClearingDryRun] = useState(false);
   const [runningMode, setRunningMode] = useState<"dry" | "live" | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -137,6 +140,31 @@ export const AutoNewsPanel: React.FC<AutoNewsPanelProps> = ({ token, onUnauthori
     }
   };
 
+  const handleClearDryRun = async () => {
+    setClearingDryRun(true);
+    try {
+      const res = await clearAutoNewsDryRunHistory(token);
+      showToast(res.data.message || "Dry-run history cleared.", "success");
+      await loadAll();
+    } catch (err) {
+      if (!onUnauthorized?.(err)) {
+        showToast("Failed to clear dry-run history.", "error");
+      }
+    } finally {
+      setClearingDryRun(false);
+    }
+  };
+
+  const dynamicSubtitle = status
+    ? status.config.enabled
+      ? status.config.dryRunMode
+        ? `Dry-Run scheduler active · previews every ${status.config.refreshIntervalHours}h without modifying NewsArticles.`
+        : `Live Sync active · scheduled every ${status.config.refreshIntervalHours}h via INewsApiService circuit breaker.`
+      : status.config.dryRunMode
+        ? "Scheduler paused · Dry-Run mode enabled (manual preview only)."
+        : "Scheduler paused · Live Sync ready (manual trigger only)."
+    : "Modular collector synced with INewsApiService circuit breaker.";
+
   const statusChipColor = (s: string) =>
     s === "Accepted" || s === "Completed"
       ? "success"
@@ -153,11 +181,11 @@ export const AutoNewsPanel: React.FC<AutoNewsPanelProps> = ({ token, onUnauthori
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <AutoAwesomeIcon color="primary" />
             <Box>
-              <Typography variant="h6" sx={{ lineHeight: 1.2 }}>
+              <Typography variant="h6" sx={{ lineHeight: 1.2, textTransform: "none" }}>
                 AutoNews Pipeline (Deduplication, Clustering &amp; Quality Scoring)
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Modular collector synced with INewsApiService circuit breaker. Safe rollout defaults: disabled + dry-run.
+                {dynamicSubtitle}
               </Typography>
             </Box>
           </Box>
@@ -173,6 +201,19 @@ export const AutoNewsPanel: React.FC<AutoNewsPanelProps> = ({ token, onUnauthori
             >
               Refresh
             </Button>
+            {status && status.dryRunRunsCount > 0 && (
+              <Button
+                id="admin-autonews-clear-dryrun-btn"
+                size="small"
+                variant="outlined"
+                color="warning"
+                startIcon={clearingDryRun ? <CircularProgress size={14} color="inherit" /> : <DeleteSweepIcon />}
+                disabled={clearingDryRun || runningMode !== null}
+                onClick={() => void handleClearDryRun()}
+              >
+                {clearingDryRun ? "Clearing..." : `Clear Dry-Run (${status.dryRunRunsCount})`}
+              </Button>
+            )}
             <Button
               id="admin-autonews-dryrun-btn"
               size="small"
@@ -197,8 +238,24 @@ export const AutoNewsPanel: React.FC<AutoNewsPanelProps> = ({ token, onUnauthori
         </Box>
 
         {status && (
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            <Chip size="small" color="success" label={`Accepted: ${status.totalAccepted}`} />
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
+            <Chip
+              size="small"
+              color="success"
+              label={
+                status.dryRunRunsCount > 0
+                  ? `Live Accepted: ${status.liveAccepted}`
+                  : `Accepted: ${status.totalAccepted}`
+              }
+            />
+            {status.dryRunRunsCount > 0 && (
+              <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                label={`Dry-Run Preview: ${Math.max(0, status.totalAccepted - status.liveAccepted)}`}
+              />
+            )}
             <Chip size="small" color="warning" label={`Clustered: ${status.totalClustered}`} />
             <Chip size="small" color="warning" variant="outlined" label={`Duplicates: ${status.totalDuplicates}`} />
             <Chip size="small" color="error" variant="outlined" label={`Rejected: ${status.totalRejected}`} />

@@ -211,7 +211,7 @@ export const NewsDataIoPanel: React.FC<NewsDataIoPanelProps> = ({
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <DataObjectIcon color="primary" />
             <Box>
-              <Typography variant="h6" sx={{ lineHeight: 1.2 }}>
+              <Typography variant="h6" sx={{ lineHeight: 1.2, textTransform: "none" }}>
                 WorldNewzs Data IO (NewsData.io v2)
               </Typography>
               <Typography variant="caption" color="text.secondary">
