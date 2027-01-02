@@ -747,8 +747,8 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
                         sx={{ borderLeft: "4px solid", borderLeftColor: page.isActive ? "success.main" : "text.disabled" }}
                       >
                         <CardContent sx={{ pb: 1 }}>
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1, flexWrap: "wrap" }}>
-                            <Box>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 2, flexWrap: { xs: "wrap", sm: "nowrap" } }}>
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
                               <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                                   {page.pageName}
@@ -787,7 +787,7 @@ export const FacebookAutomationPanel: React.FC<Props> = ({ onUnauthorized, onSet
                                 Last Post: {formatUtcDate(page.lastPostTime)}
                               </Typography>
                             </Box>
-                            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
                               <FormControlLabel
                                 control={
                                   <Switch
