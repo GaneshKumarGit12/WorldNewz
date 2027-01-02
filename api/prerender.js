@@ -1795,24 +1795,44 @@ export default async function handler(req, res) {
     }
 
     if (article) {
-      title = article.headline || article.title;
-      description = article.summary || article.description || '';
+      const rawHeadline = String(article.headline || article.title || 'Latest News').replace(/\s+/g, ' ').trim();
+      const rawSummary = String(article.summary || article.description || '').replace(/\s+/g, ' ').trim();
+      const hasBrand = /\bworldnewzs\b/i.test(rawHeadline);
+      title = hasBrand ? rawHeadline : (rawHeadline.length <= 52 ? `${rawHeadline} | WorldNewzs` : rawHeadline);
+
+      if (rawSummary.length > 158) {
+        const slicedDesc = rawSummary.slice(0, 155);
+        const lastSpace = slicedDesc.lastIndexOf(' ');
+        description = `${(lastSpace > 100 ? slicedDesc.slice(0, lastSpace) : slicedDesc).trim()}...`;
+      } else {
+        description = rawSummary || 'Read the full briefing, key facts, and verified context on WorldNewzs.';
+      }
+
       imageUrl = article.urlToImage || article.imageUrl || imageUrl;
       canonical = `https://worldnewzs.in/article/${safeId}`;
       ogType = 'article';
+      const authorName = article.author || 'WorldNewzs Editorial Desk';
+      const pubDate = article.publishedAt || new Date().toISOString();
+      const modDate = article.dateModified || article.updatedAt || pubDate;
 
       articleJsonLd = {
         "@context": "https://schema.org",
         "@type": "NewsArticle",
-        "headline": title,
+        "headline": rawHeadline,
         "description": description,
         "image": [imageUrl],
-        "datePublished": article.publishedAt || new Date().toISOString(),
-        "dateModified": article.publishedAt || new Date().toISOString(),
+        "datePublished": pubDate,
+        "dateModified": modDate,
         "url": canonical,
         "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
         "articleSection": article.category || 'News',
         "inLanguage": "en-US",
+        "isAccessibleForFree": true,
+        "author": {
+          "@type": "Person",
+          "name": authorName,
+          "url": "https://worldnewzs.in/about"
+        },
         "publisher": {
           "@type": "NewsMediaOrganization",
           "name": "WorldNewzs",
@@ -1828,14 +1848,13 @@ export default async function handler(req, res) {
 
       richFallbackBody = `
         <article>
-          <h1 style="font-size: 2.2rem; margin-bottom: 10px; line-height: 1.3;">${escapeHtml(title)}</h1>
+          <h1 style="font-size: 2.2rem; margin-bottom: 10px; line-height: 1.3;">${escapeHtml(rawHeadline)}</h1>
           <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 20px;">
-            <strong>By ${escapeHtml(article.author || 'Editorial Desk')}</strong> | Published on: ${escapeHtml(article.publishedAt || new Date().toISOString().split('T')[0])} | Category: <a href="/${escapeHtml(article.category || 'news')}" style="color: #c83a15;">${escapeHtml(article.category || 'News')}</a>
+            <strong>By ${escapeHtml(authorName)}</strong> | Published on: ${escapeHtml(pubDate)} | Category: <a href="/${escapeHtml(article.category || 'news')}" style="color: #c83a15;">${escapeHtml(article.category || 'News')}</a>
           </p>
-          <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(title)}" style="max-width: 100%; height: auto; border-radius: 8px; margin-bottom: 25px;" />
+          <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(rawHeadline)}" style="max-width: 100%; height: auto; border-radius: 8px; margin-bottom: 25px;" />
           <div style="font-size: 1.1rem; line-height: 1.8; color: #222; text-align: justify;">
-            <p>${escapeHtml(description)}</p>
-            <p>As developments surrounding this report continue to unfold, industry experts emphasize the importance of monitoring long-term policy adjustments and market reactions. WorldNewzs remains dedicated to delivering verified, transparent, and timely analysis to help our readers stay ahead of breaking global events.</p>
+            <p>${escapeHtml(rawSummary || description)}</p>
           </div>
         </article>
         ${buildInternalLinkHub()}
